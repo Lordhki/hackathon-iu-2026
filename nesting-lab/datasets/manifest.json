@@ -1,0 +1,112 @@
+[
+  {
+    "id": "01-rectangles",
+    "title": "01 · Hai bộ hợp lệ",
+    "description": "Hai bộ; xoay 90°, chạm mép, khe đúng 1 mm.",
+    "expected": {
+      "valid": true,
+      "n": 2,
+      "code": null
+    }
+  },
+  {
+    "id": "02-concave",
+    "title": "02 · Tận dụng hõm chữ L",
+    "description": "Hình tròn trong hõm đa giác lõm; khe đúng 1 mm.",
+    "expected": {
+      "valid": true,
+      "n": 1,
+      "code": null
+    }
+  },
+  {
+    "id": "03-gap",
+    "title": "03 · Khe cắt thiếu",
+    "description": "Hai mảnh giao hoặc gần nhau hơn 1 mm.",
+    "expected": {
+      "valid": false,
+      "n": 0,
+      "code": "GAP"
+    }
+  },
+  {
+    "id": "04-reflection",
+    "title": "04 · Phép lật bị cấm",
+    "description": "Lật đa giác bất đối xứng, giữ thứ tự đỉnh.",
+    "expected": {
+      "valid": false,
+      "n": 0,
+      "code": "RIGID"
+    }
+  },
+  {
+    "id": "05-outside",
+    "title": "05 · Vượt biên",
+    "description": "Tâm hình tròn quá gần mép.",
+    "expected": {
+      "valid": false,
+      "n": 0,
+      "code": "BOUNDS"
+    }
+  },
+  {
+    "id": "06-incomplete",
+    "title": "06 · Thiếu mảnh",
+    "description": "Một bộ thiếu hình tròn.",
+    "expected": {
+      "valid": false,
+      "n": 0,
+      "code": "QUANTITY"
+    }
+  },
+  {
+    "id": "07-missing-vertex",
+    "title": "07 · Thiếu đỉnh",
+    "description": "Đa giác thiếu một đỉnh.",
+    "expected": {
+      "valid": false,
+      "n": 0,
+      "code": "RIGID"
+    }
+  },
+  {
+    "id": "08-circles",
+    "title": "08 · Hai hình tròn",
+    "description": "Hai hình tròn cách đúng 1 mm, chạm mép vải.",
+    "expected": {
+      "valid": true,
+      "n": 1,
+      "code": null
+    }
+  },
+  {
+    "id": "09-empty",
+    "title": "09 · Bố cục rỗng",
+    "description": "Không có bộ nào: hợp lệ, WA = L×W.",
+    "expected": {
+      "valid": true,
+      "n": 0,
+      "code": null
+    }
+  },
+  {
+    "id": "10-one-bad-set",
+    "title": "10 · Một bộ bị lỗi",
+    "description": "Bộ 2 có va chạm nội bộ, bộ 1 giữ nguyên hợp lệ.",
+    "expected": {
+      "valid": false,
+      "n": 1,
+      "code": "GAP"
+    }
+  },
+  {
+    "id": "11-cross-set",
+    "title": "11 · Va chạm giữa hai bộ",
+    "description": "Hai hình tròn khác bộ trùng tâm; cả hai bộ bị đánh dấu.",
+    "expected": {
+      "valid": false,
+      "n": 0,
+      "code": "GAP"
+    }
+  }
+]
