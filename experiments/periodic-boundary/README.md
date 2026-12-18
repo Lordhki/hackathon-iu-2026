@@ -15,9 +15,11 @@ node nesting-lab/test.js
 node experiments/periodic-boundary/benchmark.js
 ```
 
-Mở `nesting-lab/index.html` bằng trình duyệt, nhập đúng input, sau đó nhập
-`periodic.json` hoặc `result.json` để so sánh. Metrics được xuất riêng khỏi JSON
-chấm điểm. Benchmark chấp nhận thư mục có các file `*.input.json` và ngân sách
+Ngoài CLI, mở `nesting-lab/index.html` bằng trình duyệt, nhập input JSON,
+bấm **Chạy solver**, rồi chọn **Pha 1** hoặc **Pha 2**. Giao diện chạy cùng
+mã solver trong Web Worker, không cần server hoặc nhập output thủ công. Vẫn
+có thể nạp `periodic.json` và `result.json` từ CLI để so sánh. Metrics
+được xuất riêng khỏi JSON chấm điểm. Benchmark chấp nhận thư mục có các file `*.input.json` và ngân sách
 tính toán (ms) làm hai đối số tùy chọn.
 
 ## Thuật toán

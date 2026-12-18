@@ -1,6 +1,9 @@
+// Shared solver factory: Node CLI and a browser Web Worker use the same code.
+(function(root,factory){
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('../../nesting-lab/geometry'),require('node:perf_hooks').performance);
+  else root.NestingSolverFactory=factory;
+})(globalThis,function(G,performance){
 'use strict';
-const G = require('../../nesting-lab/geometry');
-const { performance } = require('node:perf_hooks');
 const CLEARANCE = 1.00001;
 const TOL = 1e-9;
 const pieceArea = p => p.radius ? Math.PI * p.radius ** 2 : G.area(p.vertices);
@@ -268,4 +271,5 @@ function solve(input, userOptions={}) {
     phase1:{sets:cells.length,trials,rectangle:[X,Y],S:s0,timeMs:phase1Ms,cell:pattern?{width:pattern.cw,height:pattern.ch,stepX:pattern.px,stepY:pattern.py,cols:pattern.cols,rows:pattern.rows}:null},
     phase2:{iterations,gain:report.n-cells.length,stopReason},final:{sets:report.n,waste:report.waste,utilization:report.utilization,valid:report.valid,timeMs:performance.now()-start}}};
 }
-module.exports={solve,insideArea};
+return {solve,insideArea};
+});

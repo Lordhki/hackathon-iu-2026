@@ -89,7 +89,7 @@ flowchart TD
     H --> I[Benchmark]
 ```
 
-JSON là data contract chung; chưa cần HTTP API/server. Solver có thể chạy CLI độc lập, visualizer đọc output.
+JSON là data contract chung; chưa cần HTTP API/server. Solver có thể chạy CLI độc lập hoặc trực tiếp bằng Web Worker trong Nesting Lab. Mở `nesting-lab/index.html`, nhập input JSON rồi bấm **Chạy solver** và chuyển giữa kết quả hai pha. Không cần HTTP server; JSON vẫn là data contract chung.
 
 | Công cụ | Vai trò / trạng thái |
 |---|---|

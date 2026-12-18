@@ -1,12 +1,28 @@
 # Nesting Lab — IT Hackathon 2026
 
-Bản thử nghiệm 0.1: cơ sở kiểm thử trước khi viết thuật toán packing.
+Bản thử nghiệm 0.2: visualizer, validator và giao diện chạy baseline Strategy II.
 
 ## Chạy offline
 
 Mở `index.html` bằng Brave/Firefox/Chromium sau khi giải nén. Không cần server,
-npm install hay Internet. Bản HTML độc lập được cung cấp riêng cũng có các chức năng tương tự.
-Dữ liệu không được gửi đi.
+npm install hay Internet. Giữ nguyên cấu trúc repo vì trang dùng chung solver
+trong `experiments/periodic-boundary/`. Bản HTML độc lập v0.1 trước đó không
+có solver mới. Dữ liệu được xử lý trong trình duyệt, không được gửi đi.
+
+1. Chọn fixture hoặc **Nhập input JSON** (chỉ input là đủ).
+2. Đặt ngân sách tìm kiếm, bước xoay, số lớp mở rộng và tỷ lệ mở khóa (mặc định
+   5 giây, 90°, 2 lớp, 50%).
+3. Bấm **Chạy solver**. Web Worker chạy chính solver của CLI ở background.
+   **Dừng** hủy lần chạy và giữ bố cục trước đó.
+4. Chọn **Pha 1** hoặc **Pha 2** để chuyển giữa hai snapshot. Mặc định hiển
+   thị pha 2. Xuất output JSON theo bố cục đang hiển thị, hoặc metrics JSON
+   của lần chạy gốc riêng.
+5. Xem log từng lớp và ROI ở dưới canvas. Chỉnh sửa thủ công không thay đổi
+   snapshot solver đã lưu; chọn lại pha để phục hồi snapshot.
+
+Nếu trình duyệt chặn Blob Worker khi mở file cục bộ, chạy tùy chọn
+`python3 -m http.server 8000` từ root repo rồi mở
+`http://localhost:8000/nesting-lab/`. Không cần API backend.
 
 - Chọn một fixture từ danh sách.
 - Nạp input JSON rồi output JSON tùy chọn. Nạp input sẽ đặt lại output rỗng.
@@ -20,6 +36,8 @@ Dữ liệu không được gửi đi.
 
 - geometry.js: kiểm tra hình học độc lập, dùng trong browser hoặc Node.js (CommonJS).
 - app.js / index.html: giao diện offline.
+- solver-worker.js: tạo Blob Web Worker từ cùng factory hình học và solver.
+- test-worker.js / test-app.js: kiểm tra worker protocol và wiring giao diện (Node).
 - datasets/: 11 cặp input/output và manifest (kết quả kỳ vọng).
 - fixtures.js: các fixture nhúng cho giao diện offline.
 - make_fixtures.py: sinh lại dữ liệu xác định, không cần thư viện ngoài.
@@ -28,6 +46,8 @@ Dữ liệu không được gửi đi.
 
 ```bash
 node test.js
+node test-worker.js
+node test-app.js
 node check.js datasets/01-rectangles.input.json datasets/01-rectangles.output.json
 python3 make_fixtures.py
 ```
@@ -66,7 +86,8 @@ không thể gắn vào bộ cụ thể và làm toàn output invalid.
 
 Trình hiển thị vẽ bản sao khớp chính xác khi có thể, nếu không dùng tọa độ
 đã nộp để quan sát lỗi. Tọa độ xoay quanh trung bình đỉnh, hợp lệ theo đề.
-Không có thuật toán packing tự động; không thực thi giới hạn 120 giây của solver.
+Solver tự động là baseline C1 + bounded boundary repair. Ngân sách search
+là mềm, không bảo đảm hard timeout 120 giây; người dùng có thể dừng Worker.
 
 ## Fixture
 
@@ -84,5 +105,7 @@ Không có thuật toán packing tự động; không thực thi giới hạn 12
 - Một bộ lỗi, một bộ hợp lệ.
 - Va chạm giữa hai bộ.
 
-24 test Node đã pass. Kiểm tra UI bằng trình duyệt chưa hoàn thành do binary
-Chromium trong môi trường xây dựng không có sẵn; JS đã được kiểm tra cú pháp.
+24 test geometry, 11 test solver, 3 test worker protocol và 4 test wiring UI
+đã pass. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
+Chưa kiểm tra trực tiếp trên Chromium/Brave vì không có browser binary hoạt động
+trong môi trường xây dựng.
