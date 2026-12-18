@@ -93,7 +93,7 @@ JSON là data contract chung; chưa cần HTTP API/server. Solver có thể ch�
 
 | Công cụ | Vai trò / trạng thái |
 |---|---|
-| **Nesting Lab v0.1** | [Prototype HTML/JS](nesting-lab/index.html): visualizer, chỉnh mảnh, validator vector, 11 cặp fixture, 24 test geometry đạt. Đã nhập vào repo; chưa đối chiếu checker chính thức. |
+| **Nesting Lab v0.1** | [Prototype HTML/JS](nesting-lab/index.html): visualizer, chỉnh mảnh, validator vector, 6 dataset thực nghiệm trong dropdown, 11 fixture hồi quy riêng, 25 test geometry/fixture đạt. Đã nhập vào repo; chưa đối chiếu checker chính thức. |
 | **[Jagua-rs](https://github.com/JeroenGar/jagua-rs)** | Ứng viên Geometry Engine Rust: truy vấn va chạm, biến đổi và spatial index. Cần POC với format đề, khe giữa mảnh vs mép, hình tròn, phép lật, độ chính xác f32/f64 và tái tạo đỉnh gốc bằng f64. |
 | **[Sparrow](https://github.com/JeroenGar/sparrow)** | Ứng viên baseline mạnh dựa trên overlap minimization/strip packing. Cần adapter và kiểm tra tương thích. |
 | **Official checker** | Nguồn quyết định tính hợp lệ và điểm cuối cùng. |

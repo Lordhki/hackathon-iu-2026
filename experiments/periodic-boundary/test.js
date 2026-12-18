@@ -2,7 +2,8 @@
 const assert=require('node:assert/strict');
 const {solve,insideArea}=require('./solver');
 const G=require('../../nesting-lab/geometry');
-const fixture=id=>require('../../nesting-lab/datasets/'+id+'.input.json');
+const legacy=require('../../nesting-lab/test-fixtures');
+const fixture=id=>legacy.find(f=>f.id===id).input;
 let count=0;
 function test(name,fn){fn();console.log('PASS',name);count++;}
 const near=(a,b)=>assert(Math.abs(a-b)<1e-7,`${a} != ${b}`);
@@ -18,10 +19,10 @@ test('clipping across disconnected arms',()=>{
   const p={vertices:[[0,0],[2,0],[2,8],[8,8],[8,0],[10,0],[10,10],[0,10]]};
   near(insideArea(p,10,5),20);
 });
-test('all 11 fixture inputs produce complete valid sets',()=>{
+test('all legacy and current fixture inputs produce complete valid sets',()=>{
   const files=require('node:fs').readdirSync(__dirname+'/../../nesting-lab/datasets').filter(x=>x.endsWith('.input.json'));
-  for(const f of files){
-    const input=require('../../nesting-lab/datasets/'+f);
+  const cases=[...legacy.map(f=>({id:f.id,input:f.input})),...files.map(f=>({id:f,input:require('../../nesting-lab/datasets/'+f)}))];
+  for(const {id:f,input} of cases){
     const r=solve(input,{timeMs:2000});
     const a=G.validate(input,r.phase1Output),b=G.validate(input,r.output);
     assert(a.valid,f+' phase1');assert(b.valid,f+' final');

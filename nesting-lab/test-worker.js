@@ -27,7 +27,7 @@ parentPort.on('message',data=>self.onmessage({data}));`;
   });
 }
 (async()=>{
-  const input=require('./datasets/02-concave.input.json');
+  const input=require('./test-fixtures').find(f=>f.id==='02-concave').input;
   const options={timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:.5};
   const actual=await run(input,options),expected=nodeSolver.solve(input,options);
   assert(actual.ok,actual.error);

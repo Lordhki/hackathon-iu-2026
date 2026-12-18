@@ -30,7 +30,16 @@ const context=vm.createContext({
 });
 for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),context,{filename:f});
 (async()=>{
-  const input=require('./datasets/02-concave.input.json');
+  const manifest=require('./datasets/manifest.json');
+  assert.equal($('fixture').children.length,manifest.length);
+  for(let i=0;i<manifest.length;i++){
+    $('fixture').value=String(i);$('fixture').onchange();
+    const current=vm.runInContext('JSON.stringify(input)',context);
+    assert.deepEqual(JSON.parse(current),require('./datasets/'+manifest[i].id+'.input.json'));
+    assert.equal($('count').textContent,0);
+  }
+  console.log('PASS six current datasets load from offline dropdown');
+  const input=require('./test-fixtures').find(f=>f.id==='02-concave').input;
   await $('inputFile').onchange({target:{files:[{name:'concave.json',text:async()=>JSON.stringify(input)}]}});
   assert.equal($('count').textContent,0);
   $('runSolver').click();

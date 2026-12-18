@@ -42,9 +42,10 @@ Nếu trình duyệt chặn Blob Worker khi mở file cục bộ, chạy tùy ch
 - app.js / index.html: giao diện offline.
 - solver-worker.js: tạo Blob Web Worker từ cùng factory hình học và solver.
 - test-worker.js / test-app.js: kiểm tra worker protocol và wiring giao diện (Node).
-- datasets/: 11 cặp input/output và manifest (kết quả kỳ vọng).
-- fixtures.js: các fixture nhúng cho giao diện offline.
-- make_fixtures.py: sinh lại dữ liệu xác định, không cần thư viện ngoài.
+- datasets/: 6 input JSON thực nghiệm và manifest danh sách mẫu.
+- fixtures.js: dữ liệu nhúng từ manifest cho giao diện offline.
+- test-fixtures.js: 11 fixture kiểm thử hồi quy cũ, không xuất hiện trong dropdown.
+- make_fixtures.py: đọc manifest và input JSON, sinh lại fixtures.js (không thay đổi dataset).
 - test.js: kiểm thử hồi quy geometry và toàn bộ fixture.
 - check.js: CLI kiểm tra input/output tùy ý.
 
@@ -52,7 +53,7 @@ Nếu trình duyệt chặn Blob Worker khi mở file cục bộ, chạy tùy ch
 node test.js
 node test-worker.js
 node test-app.js
-node check.js datasets/01-rectangles.input.json datasets/01-rectangles.output.json
+node check.js ../experiments/periodic-boundary/evidence/02-concave.input.json ../experiments/periodic-boundary/evidence/02-concave.manual-8.output.json
 python3 make_fixtures.py
 ```
 
@@ -95,7 +96,11 @@ là mềm, không bảo đảm hard timeout 120 giây; người dùng có thể 
 
 ## Fixture
 
-11 fixture tổng hợp (không phải dataset huấn luyện chính thức):
+6 dataset mới được chọn trực tiếp trong dropdown, mỗi mẫu mở với bố cục rỗng.
+Khi thay đổi manifest hoặc input JSON, chạy `python3 make_fixtures.py` trong
+thư mục này để đồng bộ giao diện offline.
+
+11 fixture hồi quy cũ được lưu riêng trong test-fixtures.js:
 
 - Hai bộ hợp lệ, xoay 90°, chạm biên, khe đúng 1 mm.
 - Hình tròn trong hõm chữ L, khe đúng 1 mm.
@@ -109,7 +114,7 @@ là mềm, không bảo đảm hard timeout 120 giây; người dùng có thể 
 - Một bộ lỗi, một bộ hợp lệ.
 - Va chạm giữa hai bộ.
 
-24 test geometry, 11 test solver, 3 test worker protocol và 6 test wiring UI
+25 test geometry/fixture, 11 test solver, 3 test worker protocol và 7 test wiring UI
 đã pass. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
 Chưa kiểm tra trực tiếp trên Chromium/Brave vì không có browser binary hoạt động
 trong môi trường xây dựng.

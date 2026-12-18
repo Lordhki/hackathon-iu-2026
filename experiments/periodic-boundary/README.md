@@ -7,9 +7,9 @@ Dùng chung geometry engine với Nesting Lab; JSON là data contract, chưa c�
 
 ```bash
 node experiments/periodic-boundary/run.js \
-  nesting-lab/datasets/02-concave.input.json result.json \
+  experiments/periodic-boundary/evidence/02-concave.input.json result.json \
   --phase1 periodic.json --metrics metrics.json
-node nesting-lab/check.js nesting-lab/datasets/02-concave.input.json result.json
+node nesting-lab/check.js experiments/periodic-boundary/evidence/02-concave.input.json result.json
 node experiments/periodic-boundary/test.js
 node nesting-lab/test.js
 node experiments/periodic-boundary/benchmark.js
@@ -67,7 +67,7 @@ dịch chuyển liên tục. ROI mặc định chỉ được quan sát; thử n
     
 ## Kiểm chứng ban đầu
 
-Node 24, fixtures tổng hợp (11 file input nhưng **chỉ 3 hình học khác nhau**,
+Node 24, fixtures tổng hợp ban đầu (11 fixture nhưng **chỉ 3 hình học khác nhau**,
 các fixture còn lại dùng để kiểm chứng lỗi output của visualizer).
 Kết quả đại diện, ngân sách 5 giây, mặc định:
 
@@ -80,6 +80,9 @@ Kết quả đại diện, ngân sách 5 giây, mặc định:
 11 solver tests + 24 geometry tests pass. Fixture lõm chứng minh có instance
 mà mở vùng biên có ích; không chứng minh cải thiện chung trên dataset thực.
 Số đo runtime từ synthetic fixture nhỏ không đại diện cho giới hạn 120 giây.
+
+Bộ 6 dataset mới hiện nằm trong `nesting-lab/datasets/`. Benchmark mặc định
+đọc thư mục này; dữ liệu hồi quy cũ được giữ trong `nesting-lab/test-fixtures.js`.
 
 ## Giới hạn / nghiên cứu sau
 
@@ -94,7 +97,7 @@ Số đo runtime từ synthetic fixture nhỏ không đại diện cho giới h�
 
 ## 2026-12-18 — Phát hiện bỏ sót vùng lõi trên 02-concave
 
-Thực nghiệm manual bằng Nesting Lab: dữ liệu `nesting-lab/datasets/02-concave.input.json`,
+Thực nghiệm manual bằng Nesting Lab: dữ liệu `experiments/periodic-boundary/evidence/02-concave.input.json`,
 ngân sách 5000 ms, bước xoay 90°, tối đa 2 lớp và mở khóa 50%.
 
 | Kết quả | Số bộ | Utilization |
@@ -110,7 +113,7 @@ ghép 7 bộ baseline tái lập với đúng hai mảnh người dùng cung c�
 Kiểm tra từ root:
 
 ```bash
-node nesting-lab/check.js nesting-lab/datasets/02-concave.input.json experiments/periodic-boundary/evidence/02-concave.manual-8.output.json
+node nesting-lab/check.js experiments/periodic-boundary/evidence/02-concave.input.json experiments/periodic-boundary/evidence/02-concave.manual-8.output.json
 ```
 
 Validator xác nhận 8 bộ hợp lệ; khe nhỏ nhất từ L mới đến các mảnh khác
