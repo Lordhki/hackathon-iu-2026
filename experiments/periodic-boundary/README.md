@@ -24,6 +24,8 @@ tính toán (ms) làm hai đối số tùy chọn.
 
 ## Thuật toán
 
+Xem [Algorithm references & implementation traceability](REFERENCES.md) để đối chiếu các bước hiện tại với mã nguồn, tài liệu tham khảo và heuristic riêng của dự án; không đồng nhất boundary repair với LNS/VNS đầy đủ.
+
 1. Tính cận trên diện tích (A). Tiền xử lý các hướng xoay rời rạc và sắp xếp
    mảnh theo diện tích giảm dần.
 2. Pha 1 (C1): thử một số chiều dài cho cell chứa đúng một bộ. Greedy theo

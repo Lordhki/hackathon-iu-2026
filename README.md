@@ -18,6 +18,7 @@ node experiments/periodic-boundary/benchmark.js
 |---|---|
 | [Nesting Lab](nesting-lab/README.md) | Cách dùng web, thao tác trực tiếp, kiểm thử, JSON contract |
 | [Experiment 01](experiments/periodic-boundary/README.md) | Thuật toán, tham số, giới hạn, kết quả thực nghiệm và bằng chứng 8 bộ |
+| [Algorithm references](experiments/periodic-boundary/REFERENCES.md) | Mapping thuật toán hiện tại ↔ mã nguồn ↔ công trình tham khảo; phân biệt heuristic riêng và phương pháp chưa triển khai |
 | [Dataset suite v1](nesting-lab/datasets/README.md) | 6 input synthetic, số bộ tham chiếu ở các bước xoay 90° và 15° |
 
 ## 1. Problem definition
@@ -162,6 +163,10 @@ JSON là data contract chung; solver CLI và Web Worker trên Nesting Lab dùng 
 - Các kỹ thuật có tiền lệ nghiên cứu; chưa khẳng định tính mới hoặc ưu thế hiệu năng của tổ hợp.
 
 ## 8. References
+
+**Solver hiện tại:** xem [Algorithm references & implementation traceability](experiments/periodic-boundary/REFERENCES.md) để biết từng thuật toán thực sự được sử dụng, vị trí mã nguồn, tài liệu nền tảng và khác biệt so với công trình gốc. Phân biệt phần triển khai hiện tại với danh mục đọc mở rộng bên dưới.
+
+### Nguồn đề và tài liệu nghiên cứu mở rộng
 
 - [Đề demo / checker](https://it-hackathon-2026.vercel.app/)
 - [Dataset cuộc thi](https://github.com/miqua2308/ITHackathon)
