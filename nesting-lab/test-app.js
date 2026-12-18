@@ -103,6 +103,9 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   const event=(target,x,y)=>({target,clientX:x,clientY:y,button:0,pointerId:1});
   function descendants(node){return [node,...node.children.flatMap(descendants)]}
   const findAttr=(key,value)=>descendants(canvas).find(node=>node.getAttribute(key)===String(value));
+  const geometry=require('./geometry');
+  const isolated={placements:[{piece_id:'L',set_id:1,vertices:geometry.transform(input.pieces.find(p=>p.id==='L').vertices,0,[2000,750])},{piece_id:'C',set_id:1,center:[5000,1000]}]};
+  await $('outputFile').onchange({target:{files:[{name:'isolated.json',text:async()=>JSON.stringify(isolated)}]}});
   const original=structuredClone(get('output.placements[0]'));
   canvas.fire('pointerdown',event(findAttr('data-i',0),100,1400));
   canvas.fire('pointerup',{});
@@ -115,21 +118,20 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   canvas.fire('pointermove',event(handle,px+(y-py),py-(x-px)));
   canvas.fire('pointerup',{});
   const actual=structuredClone(get('output.placements[0]'));
-  const geometry=require('./geometry');
   const fit=geometry.fit(original.vertices,actual.vertices);
   assert(Math.abs(fit.angle-Math.PI/2)<1e-9);
   assert(fit.error<1e-6);
   assert(geometry.mean(actual.vertices).every((v,i)=>Math.abs(v-pivot[i])<1e-6));
   assert.equal($('showFinal').getAttribute('aria-pressed'),'false');
   console.log('PASS direct 90-degree handle rotation preserves shape and center');
+  await $('outputFile').onchange({target:{files:[{name:'result.json',text:async()=>JSON.stringify(result.output)}]}});
   canvas.fire('pointerdown',event(findAttr('data-i',1),450,1000));
   canvas.fire('pointerup',{});
   assert(!findAttr('data-rotate',1),'circle must not have rotate handle');
-  $('setId').value='42';$('assignSet').click();assert.equal(get('output.placements[1].set_id'),42);
   const length=get('output.placements.length');
   $('delete').click();assert.equal(get('output.placements.length'),length-1);
   assert($('delete').disabled);
-  console.log('PASS circle has no handle; set assignment and deletion remain available');
+  console.log('PASS circle has no handle; deletion remains available');
   // Right-click a piece without a prior selection, change the set in place.
   const contextClick=i=>{let prevented=false;canvas.fire('contextmenu',{target:findAttr('data-i',i),clientX:790,clientY:590,preventDefault(){prevented=true;}});assert(prevented)};
   contextClick(0);
@@ -158,6 +160,59 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   const emptyCount=get('output.placements.length');
   $('contextDelete').click();assert.equal(get('output.placements.length'),emptyCount);
   console.log('PASS context menu dismisses on Escape, outside click and layout replacement');
+  await $('inputFile').onchange({target:{files:[{name:'concave.json',text:async()=>JSON.stringify(input)}]}});
+  await $('outputFile').onchange({target:{files:[{name:'baseline.json',text:async()=>JSON.stringify(result.output)}]}});
+  assert.equal($('count').textContent,7);
+  $('pieceType').value='L';$('pieceType').onchange();$('addPiece').click();
+  assert.equal(get('output.placements.length'),15);assert.equal(get('output.placements.at(-1).set_id'),8);
+  $('pieceType').value='C';$('pieceType').onchange();$('addPiece').click();
+  assert.equal($('count').textContent,8);assert(get('G.validate(input,output).valid'));
+  assert.deepEqual(structuredClone(get('output.placements.slice(0,14)')),result.output.placements);
+  console.log('PASS concave baseline: add L and circle to set 8 without moving original seven sets');
+  // Collision-safe editing and automatic latest-set construction.
+  const simple={L:1000,W:800,pieces:[{id:'P',quantity:1,vertices:[[0,0],[100,0],[100,50],[0,50]]},{id:'C',quantity:1,radius:20}]};
+  const loadInput=async data=>$('inputFile').onchange({target:{files:[{name:'simple.json',text:async()=>JSON.stringify(data)}]}});
+  const loadOutput=async data=>$('outputFile').onchange({target:{files:[{name:'manual.json',text:async()=>JSON.stringify(data)}]}});
+  const rect=(id,x,y)=>({piece_id:'P',set_id:id,vertices:simple.pieces[0].vertices.map(([a,b])=>[a+x,b+y])});
+  await loadInput(simple);
+  await loadOutput({placements:[rect(1,100,100),{piece_id:'C',set_id:1,center:[150,185]},rect(2,220,100)]});
+  const before=structuredClone(get('output.placements[0]'));
+  canvas.fire('pointerdown',event(findAttr('data-i',0),150,675));
+  canvas.fire('pointermove',event(findAttr('data-i',0),270,675)); // overlap next rectangle
+  assert.deepEqual(structuredClone(get('output.placements[0]')),before);
+  canvas.fire('pointermove',event(findAttr('data-i',0),169.5,675)); // 0.5 mm gap
+  assert.deepEqual(structuredClone(get('output.placements[0]')),before);
+  canvas.fire('pointermove',event(findAttr('data-i',0),-10,675)); // outside cloth
+  assert.deepEqual(structuredClone(get('output.placements[0]')),before);
+  canvas.fire('pointerup',{});
+  const blockedHandle=findAttr('data-rotate',0),bx=Number(blockedHandle.getAttribute('cx')),by=Number(blockedHandle.getAttribute('cy'));
+  canvas.fire('pointerdown',event(blockedHandle,bx,by));
+  canvas.fire('pointermove',event(blockedHandle,150+(by-675),675-(bx-150)));
+  canvas.fire('pointerup',{});
+  assert.deepEqual(structuredClone(get('output.placements[0]')),before);
+  canvas.fire('pointerdown',event(findAttr('data-i',0),150,675));
+  canvas.fire('pointermove',event(findAttr('data-i',0),150,755));
+  canvas.fire('pointerup',{});
+  assert.deepEqual(structuredClone(get('output.placements[0]')),rect(1,100,20));
+  console.log('PASS drag and rotation reject overlap, narrow gap and out-of-bounds; legal drag works');
+  const seven={placements:Array.from({length:7},(_,i)=>[rect(i+1,i*120,0),{piece_id:'C',set_id:i+1,center:[i*120+20,200]}]).flat()};
+  await loadOutput(seven);assert.equal($('count').textContent,7);
+  $('pieceType').value='P';$('pieceType').onchange();
+  assert($('nextSetId').textContent.startsWith('Bộ 8'));
+  $('addPiece').click();
+  assert.equal(get('output.placements.at(-1).set_id'),8);
+  assert($('nextSetId').textContent.startsWith('Bộ 8'));
+  assert(!findAttr('data-i',14).getAttribute('class').includes('bad'));
+  $('pieceType').value='P';$('pieceType').onchange();assert($('addPiece').disabled);
+  $('pieceType').value='C';$('pieceType').onchange();$('addPiece').click();
+  assert.equal(get('output.placements.at(-1).set_id'),8);assert.equal($('count').textContent,8);
+  assert($('nextSetId').textContent.startsWith('Bộ 9'));
+  assert(get('G.validate(input,output).valid'));
+  console.log('PASS automatic set 8 from seven complete sets, quantity guard, collision-free addition and next set 9');
+  const full={L:100,W:50,pieces:[simple.pieces[0]]};
+  await loadInput(full);$('pieceType').value='P';$('pieceType').onchange();$('addPiece').click();assert.equal($('count').textContent,1);
+  $('addPiece').click();assert.equal(get('output.placements.length'),1);assert($('message').textContent.includes('Chưa tìm được'));
+  console.log('PASS no legal space means no new placement');
   const impossible={L:100,W:100,pieces:[{id:'C',quantity:1,radius:60}]};
   await $('inputFile').onchange({target:{files:[{name:'empty-phase1.json',text:async()=>JSON.stringify(impossible)}]}});
   $('runSolver').click();const emptyJob=jobs.at(-1);

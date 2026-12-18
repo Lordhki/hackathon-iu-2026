@@ -33,12 +33,16 @@ Nếu trình duyệt chặn Blob Worker khi mở file cục bộ, chạy tùy ch
 - Nạp output JSON tùy chọn sau khi nhập đúng input; đổi input sẽ xóa bố cục hiện tại.
 - Bấm chọn mảnh và kéo trực tiếp để di chuyển. Với đa giác, kéo tay nắm ↻
   để xoay quanh trung bình các đỉnh; hình tròn không cần xoay. Không còn
-  panel chỉnh tọa độ/góc bằng số. Di chuyển và xoay không tự ép mảnh vào
-  trạng thái hợp lệ; validator vẫn cập nhật lỗi.
+  panel chỉnh tọa độ/góc bằng số. Kéo/xoay chỉ chấp nhận vị trí nằm trong vải,
+  đủ khe 1 mm; nếu vị trí thử không hợp lệ, giữ vị trí hợp lệ gần nhất đã nhận.
+  Validator vẫn báo lỗi cho output JSON nhập từ bên ngoài; không tự sửa hình sai.
 - Chuột phải trực tiếp trên đa giác hoặc hình tròn để mở menu đổi Set ID/xóa mảnh.
-  Menu tự đóng khi bấm ngoài, Escape hoặc chuyển bố cục. Vẫn có thể dùng sidebar
-  để gán Set ID và thanh canvas hoặc phím Delete để xóa mảnh đã chọn.
-- Thêm mảnh vào bộ chỉ định; validator kiểm tra số lượng, không tự ghép bộ.
+  Menu tự đóng khi bấm ngoài, Escape hoặc chuyển bố cục. Dùng chuột phải để
+  đổi Set ID; thanh canvas hoặc phím Delete để xóa mảnh đã chọn.
+- Thêm mảnh tự động vào bộ có Set ID lớn nhất nếu còn thiếu loại mảnh;
+  nếu bộ đã đủ số lượng, tạo ID tiếp theo. Chặn thêm loại đã đủ trong bộ
+  đang xây dựng. Tìm vị trí trống hợp lệ bằng heuristic có giới hạn thời gian;
+  nếu không tìm được thì không thêm (không chứng minh không còn vị trí hợp lệ).
 - Zoom bằng con lăn, bật Pan rồi kéo canvas, Fit để trở lại toàn tấm.
 - Xuất input, placements và report JSON.
 
@@ -120,6 +124,6 @@ thư mục này để đồng bộ giao diện offline.
 - Một bộ lỗi, một bộ hợp lệ.
 - Va chạm giữa hai bộ.
 
-51 kiểm thử tự động đã pass: 25 geometry/fixture, 11 solver, 3 worker protocol và 12 wiring UI. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
+55 kiểm thử tự động đã pass: 25 geometry/fixture, 11 solver, 3 worker protocol và 16 wiring UI. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
 Chưa kiểm tra trực tiếp trên Chromium/Brave vì không có browser binary hoạt động
 trong môi trường xây dựng.
