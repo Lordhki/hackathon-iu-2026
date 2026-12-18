@@ -30,8 +30,9 @@ Nếu trình duyệt chặn Blob Worker khi mở file cục bộ, chạy tùy ch
   để xoay quanh trung bình các đỉnh; hình tròn không cần xoay. Không còn
   panel chỉnh tọa độ/góc bằng số. Di chuyển và xoay không tự ép mảnh vào
   trạng thái hợp lệ; validator vẫn cập nhật lỗi.
-- Đổi set_id bằng ô Set ID và nút **Gán Set ID cho mảnh đã chọn** ở sidebar.
-  Xóa mảnh đã chọn bằng nút **Xóa mảnh** trên thanh canvas hoặc phím Delete.
+- Chuột phải trực tiếp trên đa giác hoặc hình tròn để mở menu đổi Set ID/xóa mảnh.
+  Menu tự đóng khi bấm ngoài, Escape hoặc chuyển bố cục. Vẫn có thể dùng sidebar
+  để gán Set ID và thanh canvas hoặc phím Delete để xóa mảnh đã chọn.
 - Thêm mảnh vào bộ chỉ định; validator kiểm tra số lượng, không tự ghép bộ.
 - Zoom bằng con lăn, bật Pan rồi kéo canvas, Fit để trở lại toàn tấm.
 - Xuất input, placements và report JSON.
@@ -114,7 +115,7 @@ thư mục này để đồng bộ giao diện offline.
 - Một bộ lỗi, một bộ hợp lệ.
 - Va chạm giữa hai bộ.
 
-25 test geometry/fixture, 11 test solver, 3 test worker protocol và 7 test wiring UI
+25 test geometry/fixture, 11 test solver, 3 test worker protocol và 10 test wiring UI
 đã pass. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
 Chưa kiểm tra trực tiếp trên Chromium/Brave vì không có browser binary hoạt động
 trong môi trường xây dựng.

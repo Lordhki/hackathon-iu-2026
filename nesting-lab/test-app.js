@@ -14,6 +14,10 @@ class Element {
   getScreenCTM(){return {a:1,inverse(){return this}}}
   setPointerCapture(){}
   checkValidity(){return true;}
+  getBoundingClientRect(){return {width:224,height:150}}
+  focus(){}
+  select(){}
+  contains(target){return this===target||this.children.some(c=>c.contains?.(target))}
   click(){this.onclick?.();}
 }
 const ids=new Map();
@@ -21,11 +25,12 @@ const html=fs.readFileSync(__dirname+'/index.html','utf8');
 for(const match of html.matchAll(/\bid="([^"]+)"/g))ids.set(match[1],new Element());
 const $=id=>{assert(ids.has(id),'missing HTML id: '+id);return ids.get(id);};
 for(const [id,v] of Object.entries({solverTime:'5',solverAngle:'90',solverLayers:'2',solverRelease:'50'}))$(id).value=v;
-const jobs=[];
+const jobs=[],docEvents=new Map(),winEvents=new Map();
 const context=vm.createContext({
   console,performance,structuredClone,setInterval,clearInterval,setTimeout,requestAnimationFrame:()=>1,
   confirm:()=>true,Option:class extends Element{constructor(text,value){super();this.textContent=text;this.value=value;}},
-  document:{getElementById:$,createElement:()=>new Element(),createElementNS:()=>new Element(),createTextNode:s=>s,addEventListener(){}},
+  document:{getElementById:$,createElement:()=>new Element(),createElementNS:()=>new Element(),createTextNode:s=>s,addEventListener(name,handler){docEvents.set(name,handler)}},
+  window:{innerWidth:800,innerHeight:600,addEventListener(name,handler){winEvents.set(name,handler)}},
   NestingWorker:{createWorker(){const job={worker:{postMessage(data){job.data=structuredClone(data);}},close(){job.closed=true;}};jobs.push(job);return job;}}
 });
 for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),context,{filename:f});
@@ -108,4 +113,32 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   $('delete').click();assert.equal(get('output.placements.length'),length-1);
   assert($('delete').disabled);
   console.log('PASS circle has no handle; set assignment and deletion remain available');
+  // Right-click a piece without a prior selection, change the set in place.
+  const contextClick=i=>{let prevented=false;canvas.fire('contextmenu',{target:findAttr('data-i',i),clientX:790,clientY:590,preventDefault(){prevented=true;}});assert(prevented)};
+  contextClick(0);
+  assert.equal(get('selected'),0);
+  assert(!$('pieceContext').hidden);
+  assert.equal($('contextSet').value,String(get('output.placements[0].set_id')));
+  assert.equal($('pieceContext').style.left,'568px');assert.equal($('pieceContext').style.top,'442px');
+  const vertices=structuredClone(get('output.placements[0].vertices'));
+  const previousId=get('output.placements[0].set_id');
+  $('contextSet').value='1.5';$('contextSetForm').onsubmit({preventDefault(){}});
+  assert.equal(get('output.placements[0].set_id'),previousId);assert(!$('pieceContext').hidden);
+  $('contextSet').value='23';$('contextSetForm').onsubmit({preventDefault(){}});
+  assert.equal(get('output.placements[0].set_id'),23);
+  assert.deepEqual(structuredClone(get('output.placements[0].vertices')),vertices);
+  assert($('pieceContext').hidden);
+  console.log('PASS right-click opens clamped menu and reassigns selected piece');
+  contextClick(1);
+  const count=get('output.placements.length');
+  $('contextDelete').click();
+  assert.equal(get('output.placements.length'),count-1);assert.equal(get('selected'),-1);
+  assert($('pieceContext').hidden);
+  console.log('PASS context deletion removes only targeted piece');
+  contextClick(0);docEvents.get('keydown')({key:'Escape'});assert($('pieceContext').hidden);
+  contextClick(0);docEvents.get('pointerdown')({target:$('canvas')});assert($('pieceContext').hidden);
+  contextClick(0);$('fixture').value='0';$('fixture').onchange();assert($('pieceContext').hidden);
+  const emptyCount=get('output.placements.length');
+  $('contextDelete').click();assert.equal(get('output.placements.length'),emptyCount);
+  console.log('PASS context menu dismisses on Escape, outside click and layout replacement');
 })().catch(error=>{console.error(error);process.exitCode=1;});
