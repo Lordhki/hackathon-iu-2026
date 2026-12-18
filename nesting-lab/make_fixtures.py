@@ -16,7 +16,10 @@ for meta in manifest:
     if id in seen or Path(id).name != id:
         raise ValueError(f"Invalid or duplicate dataset ID: {id}")
     seen.add(id)
-    inp = json.loads((D / f"{id}.input.json").read_text(encoding="utf-8"))
+    filename = meta.get("file", f"{id}.input.json")
+    if Path(filename).name != filename:
+        raise ValueError(filename)
+    inp = json.loads((D / filename).read_text(encoding="utf-8"))
     outpath = D / f"{id}.output.json"
     out = json.loads(outpath.read_text(encoding="utf-8")) if outpath.exists() else {"placements": []}
     cases.append({**meta, "input": inp, "output": out})

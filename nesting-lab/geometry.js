@@ -33,17 +33,21 @@ function fit(p,q){if(!Array.isArray(q)||q.length!==p.length||!q.every(point))ret
  if(!Number.isFinite(a)||!Number.isFinite(b)||(!a&&!b))return null;
  const angle=Math.atan2(b,a),vertices=transform(p,angle,n),error=Math.max(...vertices.map((v,i)=>dist(v,q[i])));return {vertices,angle,error};
 }
+function normalizeInput(input){
+ return input && typeof input==='object' ? {L:6000,W:1500,...input} : input;
+}
 function inputErrors(input){
+ input=normalizeInput(input);
  const errors=[];
  if(!input||typeof input!=='object'||!Number.isInteger(input.L)||!Number.isInteger(input.W)||input.L<=0||input.W<=0)return ['L, W phải là số nguyên dương.'];
  if(!Array.isArray(input.pieces)||!input.pieces.length||input.pieces.length>30)return ['pieces phải có 1–30 loại.'];
  const ids=new Set();let count=0;
- for(const p of input.pieces){if(!p||typeof p.id!=='string'||!p.id||ids.has(p.id)){errors.push('ID mảnh trống hoặc trùng.');continue}ids.add(p.id);
+ for(const p of input.pieces){if(!p||typeof p.id!=='string'||!p.id.trim()||ids.has(p.id)){errors.push('ID mảnh trống hoặc trùng.');continue}ids.add(p.id);
  if(!Number.isInteger(p.quantity)||p.quantity<1)errors.push(p.id+': quantity phải là số nguyên dương.');else count+=p.quantity;
  if(('radius'in p)===('vertices'in p)){errors.push(p.id+': phải có đúng một trong radius/vertices.');continue}
  if('radius'in p){if(!Number.isInteger(p.radius)||p.radius<1)errors.push(p.id+': radius không hợp lệ.');continue}
  let v=p.vertices;if(!Array.isArray(v)||v.length<3||v.length>256||!v.every(point)){errors.push(p.id+': đa giác cần 3–256 đỉnh hữu hạn.');continue}
- if(!(area(v)>0))errors.push(p.id+': diện tích phải dương, thứ tự CCW.');
+ if(!(area(v)>0)||!Number.isFinite(area(v)))errors.push(p.id+': diện tích phải dương, thứ tự CCW.');
  let bad=false;
  for(let i=0;i<v.length&&!bad;i++){let a=v[i],b=v[(i+1)%v.length],c=v[(i+2)%v.length];if(dist(a,b)===0||cross(a,b,c)===0&&((b[0]-a[0])*(c[0]-b[0])+(b[1]-a[1])*(c[1]-b[1]))<0){bad=true;break}
  for(let j=i+2;j<v.length;j++){if(i===0&&j===v.length-1)continue;if(intersects(a,b,v[j],v[(j+1)%v.length])){bad=true;break}}}
@@ -53,6 +57,7 @@ function inputErrors(input){
  return errors;
 }
 function validate(input,output){
+ input=normalizeInput(input);
  const errors=[],badSets=new Set(),invalidIndices=new Set(),fitted=[],sets=new Map();
  const errs=inputErrors(input);if(errs.length)return {valid:false,n:0,waste:null,utilization:null,errors:errs.map(message=>({code:'INPUT',message})),badSets:[],invalidIndices:[],fitted:[],areaSet:null,upperBound:null};
  const types=new Map(input.pieces.map(p=>[p.id,p]));
@@ -77,5 +82,5 @@ function validate(input,output){
  return finish();
  function finish(){const n=[...sets.keys()].filter(id=>!badSets.has(id)).length;return {valid:errors.length===0,n,waste:total-n*areaSet,utilization:n*areaSet/total,strictWaste:errors.length?total:total-n*areaSet,areaSet,upperBound:Math.floor(total/areaSet),errors,badSets:[...badSets],invalidIndices:[...invalidIndices],fitted}}
 }
-return {EPS,GAP,area,bounds,distance,mean,transform,fit,inputErrors,validate};
+return {normalizeInput,EPS,GAP,area,bounds,distance,mean,transform,fit,inputErrors,validate};
 });

@@ -20,7 +20,7 @@ test('clipping across disconnected arms',()=>{
   near(insideArea(p,10,5),20);
 });
 test('all legacy and current fixture inputs produce complete valid sets',()=>{
-  const files=require('node:fs').readdirSync(__dirname+'/../../nesting-lab/datasets').filter(x=>x.endsWith('.input.json'));
+  const files=require('../../nesting-lab/datasets/manifest.json').map(m=>m.file||m.id+'.input.json');
   const cases=[...legacy.map(f=>({id:f.id,input:f.input})),...files.map(f=>({id:f,input:require('../../nesting-lab/datasets/'+f)}))];
   for(const {id:f,input} of cases){
     const r=solve(input,{timeMs:2000});
@@ -70,5 +70,21 @@ test('tiny budget returns retained valid solution',()=>{
   const input=fixture('01-rectangles');
   const r=solve(input,{timeMs:1});
   assert(G.validate(input,r.output).valid);
+});
+test('IU baseline placement round trip',()=>{
+ const {pieces}=require('../../nesting-lab/datasets/07-IU-test01.json');
+ const output=JSON.parse(JSON.stringify(solve({pieces}).output));
+ assert.deepEqual(output.placements,require('./evidence/07-original.json').placements);
+ const report=G.validate({pieces},output);
+ assert(report.valid);assert.equal(report.n,19);assert.equal(report.waste,3763315);
+});
+test('global inserts into internal gaps without moving retained sets',()=>{
+ const i=fixture('02-concave'),a=solve(i),b=solve(i,{mode:'baseline-global',globalFraction:.25});
+ assert.deepEqual(b.output.placements.slice(0,a.output.placements.length),a.output.placements);
+ assert.equal(b.metrics.insertion.before,7);
+ assert.equal(b.metrics.insertion.after,8);
+ assert(G.validate(i,b.output).valid);
+ assert.throws(()=>solve(i,{globalFraction:1}));
+ assert.throws(()=>solve(i,{mode:'other'}));
 });
 console.log(count+' solver tests passed');

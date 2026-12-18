@@ -9,8 +9,8 @@ npm install hay Internet. Giữ nguyên cấu trúc repo vì trang dùng chung s
 trong `experiments/periodic-boundary/`. Bản HTML độc lập v0.1 trước đó không
 có solver mới. Dữ liệu được xử lý trong trình duyệt, không được gửi đi.
 
-1. Chọn một trong [6 dataset thử nghiệm](datasets/README.md) hoặc **Nhập input JSON** (chỉ input là đủ). Mẫu mới bắt đầu với bố cục rỗng.
-2. Đặt ngân sách tìm kiếm, bước xoay, số lớp mở rộng và tỷ lệ mở khóa (mặc định
+1. Chọn một trong [7 dataset](datasets/README.md) hoặc **Nhập input JSON** (chỉ input là đủ). Mẫu mới bắt đầu với bố cục rỗng.
+2. Chọn chế độ `baseline` (mặc định), `baseline-global`, `nfp` hoặc `nfp-global`. Hai chế độ có hậu tố `-global` thử chèn thêm bộ vào mọi khoảng trống sau sửa biên, giữ nguyên các mảnh đã xếp. Xem [kết quả so sánh](../experiments/periodic-boundary/NFP.md). Đặt ngân sách tìm kiếm, bước xoay, số lớp mở rộng và tỷ lệ mở khóa (mặc định
    5 giây, 90°, 2 lớp, 50%).
 3. Bấm **Chạy solver**. Web Worker chạy chính solver của CLI ở background.
    **Dừng** hủy lần chạy và giữ bố cục trước đó.
@@ -52,7 +52,7 @@ Nếu trình duyệt chặn Blob Worker khi mở file cục bộ, chạy tùy ch
 - app.js / index.html: giao diện offline.
 - solver-worker.js: tạo Blob Web Worker từ cùng factory hình học và solver.
 - test-worker.js / test-app.js: kiểm tra worker protocol và wiring giao diện (Node).
-- datasets/: 6 input JSON thực nghiệm và manifest danh sách mẫu.
+- datasets/: 7 input JSON và manifest danh sách mẫu.
 - fixtures.js: dữ liệu nhúng từ manifest cho giao diện offline.
 - test-fixtures.js: 11 fixture kiểm thử hồi quy cũ, không xuất hiện trong dropdown.
 - make_fixtures.py: đọc manifest và input JSON, sinh lại fixtures.js (không thay đổi dataset).
@@ -101,12 +101,12 @@ không thể gắn vào bộ cụ thể và làm toàn output invalid.
 
 Trình hiển thị vẽ bản sao khớp chính xác khi có thể, nếu không dùng tọa độ
 đã nộp để quan sát lỗi. Tọa độ xoay quanh trung bình đỉnh, hợp lệ theo đề.
-Solver tự động là baseline Single-set Periodic Packing + Bounded Adaptive Boundary Repair. Ngân sách search
-là mềm, không bảo đảm hard timeout 120 giây; người dùng có thể dừng Worker.
+Chế độ mặc định dùng Single-set Periodic Packing + Bounded Adaptive Boundary Repair.
+CLI và Lab giữ bản hợp lệ gần nhất trong khi Worker tìm kiếm. Khi hết giờ, bộ giám sát trả bản đã nhận. Nút Dừng vẫn giữ bố cục trước khi chạy.
 
 ## Fixture
 
-6 dataset mới được chọn trực tiếp trong dropdown, mỗi mẫu mở với bố cục rỗng.
+7 dataset được chọn trực tiếp trong dropdown, mỗi mẫu mở với bố cục rỗng.
 Khi thay đổi manifest hoặc input JSON, chạy `python3 make_fixtures.py` trong
 thư mục này để đồng bộ giao diện offline.
 
@@ -124,6 +124,6 @@ thư mục này để đồng bộ giao diện offline.
 - Một bộ lỗi, một bộ hợp lệ.
 - Va chạm giữa hai bộ.
 
-55 kiểm thử tự động đã pass: 25 geometry/fixture, 11 solver, 3 worker protocol và 16 wiring UI. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
+Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
 Chưa kiểm tra trực tiếp trên Chromium/Brave vì không có browser binary hoạt động
 trong môi trường xây dựng.

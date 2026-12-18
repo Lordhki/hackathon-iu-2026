@@ -31,7 +31,7 @@ const context=vm.createContext({
   confirm:()=>true,Option:class extends Element{constructor(text,value){super();this.textContent=text;this.value=value;}},
   document:{getElementById:$,createElement:()=>new Element(),createElementNS:()=>new Element(),createTextNode:s=>s,addEventListener(name,handler){docEvents.set(name,handler)}},
   window:{innerWidth:800,innerHeight:600,addEventListener(name,handler){winEvents.set(name,handler)}},
-  NestingWorker:{createWorker(){const job={worker:{postMessage(data){job.data=structuredClone(data);}},close(){job.closed=true;}};jobs.push(job);return job;}}
+  NestingWorker:{prepare:require('../experiments/periodic-boundary/solver').prepare,supervise:require('./solver-worker').supervise,createWorker(){const job={worker:{postMessage(data){job.data=structuredClone(data);}},close(){job.closed=true;}};jobs.push(job);return job;}}
 });
 for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),context,{filename:f});
 (async()=>{
@@ -42,10 +42,10 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   for(let i=0;i<manifest.length;i++){
     $('fixture').value=String(i);$('fixture').onchange();
     const current=vm.runInContext('JSON.stringify(input)',context);
-    assert.deepEqual(JSON.parse(current),require('./datasets/'+manifest[i].id+'.input.json'));
+    assert.deepEqual(JSON.parse(current),require('./datasets/'+(manifest[i].file||manifest[i].id+'.input.json')));
     assert.equal($('count').textContent,0);
   }
-  console.log('PASS six current datasets load from offline dropdown');
+  console.log('PASS all current datasets load from offline dropdown');
   const input=require('./test-fixtures').find(f=>f.id==='02-concave').input;
   await $('inputFile').onchange({target:{files:[{name:'concave.json',text:async()=>JSON.stringify(input)}]}});
   assert.equal($('count').textContent,0);
@@ -76,8 +76,14 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   $('zoomIn').click();checkBoundary();$('fitView').click();
   console.log('PASS fixed phase-1 dotted boundary in both snapshots and after zoom');
   console.log('PASS import JSON, run, phase switching, iteration log');
+  assert.equal(job.data.options.mode,'baseline');
+  for(const mode of ['baseline','baseline-global','nfp','nfp-global'])assert(html.includes('value="'+mode+'"'));
+  $('solverMode').value='nfp-global';
   $('runSolver').click();
   const cancelled=jobs.at(-1);
+  assert.equal(cancelled.data.options.mode,'nfp-global');
+  assert($('solverMode').disabled);
+  $('solverMode').value='baseline';
   $('cancelSolver').click();assert(cancelled.closed);
   cancelled.worker.onmessage({data:{ok:true,result}});
   assert($('solverStatus').textContent.includes('Đã dừng'));

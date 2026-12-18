@@ -28,5 +28,11 @@
     "id": "06-small-many-pieces",
     "title": "06 · Small Many Pieces",
     "description": "8 mảnh/bộ · Nhiều cụm nhỏ, kiểm tra khả năng mở rộng."
+  },
+  {
+    "id": "07-IU-test01",
+    "title": "07 · IU Test 01",
+    "description": "4 loại · 5 mảnh/bộ · IU Test 01.",
+    "file": "07-IU-test01.json"
   }
 ]

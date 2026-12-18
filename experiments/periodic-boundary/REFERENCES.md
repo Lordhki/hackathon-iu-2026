@@ -64,8 +64,9 @@ trước khi đưa ra tuyên bố nghiên cứu.
 
 ## 4. Không thuộc baseline hiện tại
 
-Jagua, Sparrow, NFP/inner-fit polygon, Minkowski sum, pairwise clustering
-Multi-set Periodic Packing, Multi-pattern Packing, tối ưu lattice nghiêng, tối ưu góc liên tục, ALNS/VNS đầy đủ, MILP/CP
-và global residual insertion là hướng nghiên cứu/thử nghiệm tiếp theo.
+Các chế độ mở rộng dùng [Clipper JS](https://github.com/junmer/clipper-lib) cho tổng Minkowski, hợp và offset đa giác. Xem [NFP.md](NFP.md) về miền đặt và chèn toàn tấm.
+
+Jagua, Sparrow, pairwise clustering,
+Multi-set Periodic Packing, Multi-pattern Packing, tối ưu lattice nghiêng, tối ưu góc liên tục, ALNS/VNS đầy đủ, MILP/CP là hướng nghiên cứu/thử nghiệm tiếp theo.
 Không trích dẫn chúng như phương pháp đã được áp dụng trong solver.
 Xem danh mục nghiên cứu mở rộng ở [README chính](../../README.md#8-references).
