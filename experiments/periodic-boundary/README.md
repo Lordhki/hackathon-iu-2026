@@ -1,6 +1,6 @@
-# Experiment 01 — C1 Periodic Packing + Adaptive Boundary Search
+# Experiment 01 — Single-set Periodic Packing + Adaptive Boundary Search
 
-Baseline Strategy II, **không phải solver cuối cùng**. Node.js >= 18, không cần npm install.
+Baseline Two-phase Hierarchical Packing, **không phải solver cuối cùng**. Node.js >= 18, không cần npm install.
 Dùng chung geometry engine với Nesting Lab; JSON là data contract, chưa cần server.
     
 Xem [NFP và chèn toàn tấm](NFP.md) để chạy và so sánh bốn chế độ. Các kết quả lịch sử dưới đây mô tả baseline.
@@ -28,12 +28,12 @@ tính toán (ms) làm hai đối số tùy chọn.
 
 Xem [Algorithm references & implementation traceability](REFERENCES.md) để đối chiếu các bước hiện tại với mã nguồn, tài liệu tham khảo và heuristic riêng của dự án; không đồng nhất boundary repair với LNS/VNS đầy đủ.
 
-1. Tính cận trên diện tích (A). Tiền xử lý các hướng xoay rời rạc và sắp xếp
+1. Tính cận trên diện tích. Tiền xử lý các hướng xoay rời rạc và sắp xếp
    mảnh theo diện tích giảm dần.
-2. Pha 1 (C1): thử một số chiều dài cho cell chứa đúng một bộ. Greedy theo
+2. Pha 1 — Single-set Periodic Packing: thử một số chiều dài cho cell chứa đúng một bộ. Greedy theo
    AABB/vertex contact + sparse grid, dùng kiểm tra khoảng cách hình thực;
    chọn cell cho nhiều bộ nhất khi lặp theo lưới chữ nhật. Lưu riêng bố cục pha 1.
-3. Pha 2 (B): thử vùng chữ L ngoài hình chữ nhật bao pha 1 (layer 0).
+3. Pha 2 — Individual Piece Packing / Boundary Repair: thử vùng chữ L ngoài hình chữ nhật bao pha 1 (layer 0).
    Mở rộng bằng tháo các cell bên phải và/hoặc trên, nhưng giữ lõi cố định.
    Mỗi layer bắt đầu từ bố cục pha 1, repack các mảnh theo từng bộ hoàn chỉnh;
    cả lần thử có thể thất bại, nhưng nghiệm tốt nhất luôn được giữ riêng.
@@ -75,7 +75,7 @@ Node 24, fixtures tổng hợp ban đầu (11 fixture nhưng **chỉ 3 hình h�
 các fixture còn lại dùng để kiểm chứng lỗi output của visualizer).
 Kết quả đại diện, ngân sách 5 giây, mặc định:
 
-| Input | Area upper bound | C1 | C1 + fixed L | C1 + adaptive |
+| Input | Area upper bound | Single-set Periodic Packing | Periodic + fixed L-region | Periodic + adaptive boundary repair |
 |---|---:|---:|---:|---:|
 | 01-rectangles | 7 | 4 | 5 | 5 |
 | 02-concave | 16 | 5 | 5 | 7 |
@@ -90,7 +90,7 @@ Bộ 6 dataset mới hiện nằm trong `nesting-lab/datasets/`. Benchmark mặc
 
 ## Giới hạn / nghiên cứu sau
 
-- Cell C1 chữ nhật, không interlock giữa cell; chưa C2/C3/lattice nghiêng.
+- Cell chứa một bộ, lưới chữ nhật, không interlock giữa các cell; chưa Multi-set Periodic Packing, Multi-pattern Packing hoặc lattice nghiêng.
 - Riêng baseline không dùng NFP, không matching lồi-lõm chuyên sâu, không search góc liên tục.
 - Đặt từng bộ bằng greedy; không tìm kiếm toàn cục khi một bộ không đặt hết.
 - Giới hạn vùng theo AABB, bỏ sót hình gài vào các lõm ở lõi bị khóa.
