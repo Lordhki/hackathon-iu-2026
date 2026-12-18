@@ -1,0 +1,88 @@
+# Nesting Lab — IT Hackathon 2026
+
+Bản thử nghiệm 0.1: cơ sở kiểm thử trước khi viết thuật toán packing.
+
+## Chạy offline
+
+Mở `index.html` bằng Brave/Firefox/Chromium sau khi giải nén. Không cần server,
+npm install hay Internet. Bản HTML độc lập được cung cấp riêng cũng có các chức năng tương tự.
+Dữ liệu không được gửi đi.
+
+- Chọn một fixture từ danh sách.
+- Nạp input JSON rồi output JSON tùy chọn. Nạp input sẽ đặt lại output rỗng.
+- Chọn mảnh, kéo thả, xoay tương đối, nhập tọa độ trung bình các đỉnh/tâm,
+  đổi set_id. Di chuyển không tự ép mảnh vào trạng thái hợp lệ.
+- Thêm mảnh vào bộ chỉ định; validator kiểm tra số lượng, không tự ghép bộ.
+- Zoom bằng con lăn, bật Pan rồi kéo canvas, Fit để trở lại toàn tấm.
+- Xuất input, placements và report JSON.
+
+## Cấu trúc
+
+- geometry.js: kiểm tra hình học độc lập, dùng trong browser hoặc Node.js (CommonJS).
+- app.js / index.html: giao diện offline.
+- datasets/: 11 cặp input/output và manifest (kết quả kỳ vọng).
+- fixtures.js: các fixture nhúng cho giao diện offline.
+- make_fixtures.py: sinh lại dữ liệu xác định, không cần thư viện ngoài.
+- test.js: kiểm thử hồi quy geometry và toàn bộ fixture.
+- check.js: CLI kiểm tra input/output tùy ý.
+
+```bash
+node test.js
+node check.js datasets/01-rectangles.input.json datasets/01-rectangles.output.json
+python3 make_fixtures.py
+```
+
+CLI exit code: 0 hợp lệ, 1 vi phạm ràng buộc, 2 lỗi đọc/JSON/cách gọi.
+
+## Kiểm tra ràng buộc
+
+- Kiểm tra cấu trúc input, số loại/mảnh, đa giác đơn CCW, bán kính nguyên dương.
+- Tìm phép quay + dời khớp nhất bằng trung bình đỉnh và phép quay số phức.
+  Kiểm tra sai lệch Euclid của từng đỉnh <= 1e-6 mm; không cho lật hay scale.
+- Kiểm tra hình đã khớp nằm trong biên (eps = 1e-6); không áp khe cắt tới mép vải.
+- Tính khoảng cách Euclid hình học vector: polygon-polygon, circle-polygon,
+  circle-circle. Hình tròn không xấp xỉ bằng đa giác.
+- Sweep theo bounding box trước khi tính khoảng cách chính xác.
+- Kiểm tra đúng số lượng theo piece_id / set_id; ghi nhận mỗi bộ lỗi một lần.
+- WA = L*W - n*A_set; utilization = n*A_set/(L*W); diện tích bộ tính từ input gốc.
+- Cận trên diện tích chỉ là cận trên, không dự đoán tính khả thi.
+- Output rỗng hợp lệ, n=0.
+
+## Phạm vi và giới hạn
+
+Đây là validator độc lập thực hiện theo mô tả đề, KHÔNG phải checker chính thức
+của ban tổ chức. Chưa đối chiếu kết quả với checker chính thức. Số thực IEEE 754
+double được dùng; không phải thư viện robust/exact arithmetic. Các trường
+hợp suy biến, cực lớn hoặc sát ngưỡng cần đối chiếu thêm. Độ chính xác tối đa
+6 chữ số thập phân của input được xem là cam kết dữ liệu, không kiểm tra
+số chữ số trên văn bản JSON. Công cụ chấp nhận L/W tùy chỉnh để thử nghiệm
+và cảnh báo nếu không phải 6000 × 1500.
+
+Đề mô tả cả việc loại các bộ lỗi và việc tính toàn test là không hợp lệ.
+Công cụ hiển thị n/WA sau khi loại bộ lỗi và strictWaste = L*W nếu có lỗi,
+không giả định đây là cách chấm chính thức. Với cặp mảnh vi phạm khe,
+hai bộ liên quan đều bị đánh dấu. Một placement không có set_id hợp lệ
+không thể gắn vào bộ cụ thể và làm toàn output invalid.
+
+Trình hiển thị vẽ bản sao khớp chính xác khi có thể, nếu không dùng tọa độ
+đã nộp để quan sát lỗi. Tọa độ xoay quanh trung bình đỉnh, hợp lệ theo đề.
+Không có thuật toán packing tự động; không thực thi giới hạn 120 giây của solver.
+
+## Fixture
+
+11 fixture tổng hợp (không phải dataset huấn luyện chính thức):
+
+- Hai bộ hợp lệ, xoay 90°, chạm biên, khe đúng 1 mm.
+- Hình tròn trong hõm chữ L, khe đúng 1 mm.
+- Khe thiếu 0.5 mm.
+- Lật đa giác.
+- Vượt biên.
+- Thiếu mảnh.
+- Thiếu đỉnh.
+- Hai hình tròn cách đúng 1 mm.
+- Output rỗng.
+- Một bộ lỗi, một bộ hợp lệ.
+- Va chạm giữa hai bộ.
+
+24 test Node đã pass. Kiểm tra UI bằng trình duyệt chưa hoàn thành do binary
+Chromium trong môi trường xây dựng không có sẵn; JS đã được kiểm tra cú pháp.

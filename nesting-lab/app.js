@@ -1,0 +1,48 @@
+'use strict';
+const $=id=>document.getElementById(id),G=Nesting,svg=$('canvas'),NS='http://www.w3.org/2000/svg';
+const colors=['#72c8b0','#8fb8ef','#e5bb79','#c4a9e5','#7ed0dc','#e7a7a2'];
+let input,output,selected=-1,report,view,drag=null,pan=false,raf=0;
+const copy=x=>JSON.parse(JSON.stringify(x)),fmt=n=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:2});
+function el(tag,attrs,parent=svg){const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);parent.append(e);return e}
+function notify(s){$('message').textContent=s}
+function load(f){input=copy(f.input);output=copy(f.output);selected=-1;$('description').textContent=f.description;updateTypes();fitView();refresh()}
+function updateTypes(){$('pieceType').replaceChildren(...input.pieces.map(p=>new Option(p.id+' × '+p.quantity,p.id)));$('dimensions').textContent=input.L+' × '+input.W+' mm'}
+function fitView(){const pad=Math.max(input.L,input.W)*.055;view=[-pad,-pad,input.L+2*pad,input.W+2*pad];draw()}
+function applyView(){svg.setAttribute('viewBox',view.join(' '))}
+function centerOf(p){return Array.isArray(p.center)&&p.center.length===2&&p.center.every(Number.isFinite)?p.center.slice():Array.isArray(p.vertices)&&p.vertices.length&&p.vertices.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))?G.mean(p.vertices):null}
+function shapeOf(p){if(!p)return null;const t=input.pieces.find(t=>t.id===p.piece_id);if(!t)return null;if(t.radius&&Array.isArray(p.center)&&p.center.length===2&&p.center.every(Number.isFinite))return {center:p.center,radius:t.radius};if(Array.isArray(p.vertices)&&p.vertices.length>=2&&p.vertices.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)))return {vertices:p.vertices};return null}
+function draw(){if(!input||!view)return;svg.replaceChildren();applyView();
+ const step=input.L>=3000?500:100,defs=el('defs',{}),pattern=el('pattern',{id:'grid',width:step,height:step,patternUnits:'userSpaceOnUse'},defs);el('path',{d:'M '+step+' 0 L 0 0 0 '+step,fill:'none',stroke:'#b1c3cd','stroke-opacity':'.16','stroke-width':1,'vector-effect':'non-scaling-stroke'},pattern);
+ el('rect',{x:0,y:0,width:input.L,height:input.W,fill:'#273d46',stroke:'#9aabb4','stroke-width':1.6,'vector-effect':'non-scaling-stroke'});el('rect',{x:0,y:0,width:input.L,height:input.W,fill:'url(#grid)'});
+ const badSets=new Set(report?.badSets||[]),badIdx=new Set(report?.invalidIndices||[]);
+ const fitted=new Map((report?.fitted||[]).map(s=>[s.index,s]));
+ output.placements.forEach((p,i)=>{const s=fitted.get(i)||shapeOf(p);if(!s)return;const bad=badSets.has(p.set_id)||badIdx.has(i);const index=input.pieces.findIndex(t=>t.id===p.piece_id),fill=colors[index%colors.length]||'#9aa';const attr={fill,'fill-opacity':'.83',stroke:'#23333b',class:'piece'+(bad?' bad':'')+(selected===i?' selected':''),'data-i':i};
+ if(s.center)el('circle',{...attr,cx:s.center[0],cy:input.W-s.center[1],r:s.radius});else el('polygon',{...attr,points:s.vertices.map(v=>v[0]+','+(input.W-v[1])).join(' ')});
+ const c=s.center||G.mean(s.vertices),b=G.bounds(s),size=Math.max(1,Math.min((b[2]-b[0])*.21,(b[3]-b[1])*.25,110));const label=el('text',{x:c[0],y:input.W-c[1],class:'piece-label','font-size':size});label.textContent=p.piece_id+'·'+p.set_id;
+ });
+}
+function refresh(){report=G.validate(input,output);$('count').textContent=report.n;$('usage').textContent=(report.utilization*100).toFixed(2)+'%';$('waste').textContent=fmt(report.waste);$('upper').textContent=report.upperBound;$('status').textContent=report.valid?'Hợp lệ theo validator':'Không hợp lệ · '+report.errors.length+' lỗi';$('status').className='status'+(report.valid?'':' bad');$('strict').textContent='WA thận trọng: '+fmt(report.strictWaste)+' mm²'+(input.L!==6000||input.W!==1500?' · Kích thước thử nghiệm khác đề':'');$('errors').replaceChildren(...report.errors.map(e=>{const d=document.createElement('div');d.className='err';const b=document.createElement('b');b.textContent=e.code;d.append(b,document.createTextNode(e.message));return d}));$('pieceCount').textContent='('+output.placements.length+')';$('pieceList').replaceChildren(...output.placements.map((p,i)=>{const b=document.createElement('button');b.className='item'+(i===selected?' sel':'')+(report.invalidIndices.includes(i)||report.badSets.includes(p?.set_id)?' bad':'');b.textContent='#'+(i+1)+'  '+(p?.piece_id??'?')+' · bộ '+(p?.set_id??'?');b.onclick=()=>{selected=i;refresh()};return b}));$('json').textContent=JSON.stringify(output,null,2);
+ const p=output.placements[selected],c=p&&centerOf(p);$('editControls').hidden=!p||!c;$('selectionNotice').textContent=p?'#'+(selected+1)+' · '+p.piece_id+' · bộ '+p.set_id:'Chọn một mảnh trên tấm vải hoặc danh sách.';if(c){$('px').value=+c[0].toFixed(9);$('py').value=+c[1].toFixed(9);$('editSet').value=p.set_id}draw();
+}
+function schedule(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;refresh()})}
+function move(p,dx,dy){if(p.center)p.center=p.center.map((v,i)=>v+(i?dy:dx));else if(p.vertices)p.vertices=p.vertices.map(([x,y])=>[x+dx,y+dy])}
+function coords(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const m=svg.getScreenCTM();return m?p.matrixTransform(m.inverse()):p}
+svg.addEventListener('pointerdown',e=>{const p=coords(e),idx=e.target.getAttribute('data-i');if(pan||e.button===1){drag={pan:true,start:p,view:view.slice(),clientX:e.clientX,clientY:e.clientY,scale:svg.getScreenCTM().a};svg.setPointerCapture(e.pointerId);return}if(idx===null){selected=-1;refresh();return}selected=+idx;const original=output.placements[selected];if(!centerOf(original)){refresh();return}drag={index:selected,start:p,original:copy(original)};svg.setPointerCapture(e.pointerId);refresh()});
+svg.addEventListener('pointermove',e=>{if(!drag)return;if(drag.pan){view=drag.view.slice();view[0]-=(e.clientX-drag.clientX)/drag.scale;view[1]-=(e.clientY-drag.clientY)/drag.scale;applyView();return}const p=coords(e),item=copy(drag.original);move(item,p.x-drag.start.x,drag.start.y-p.y);output.placements[drag.index]=item;schedule()});
+for(const name of ['pointerup','pointercancel'])svg.addEventListener(name,()=>{drag=null;refresh()});
+function zoom(f,x=view[0]+view[2]/2,y=view[1]+view[3]/2){if(view[2]*f<input.L/100||view[2]*f>input.L*30)return;view=[x+(view[0]-x)*f,y+(view[1]-y)*f,view[2]*f,view[3]*f];applyView()}
+svg.addEventListener('wheel',e=>{e.preventDefault();const p=coords(e);zoom(e.deltaY>0?1.18:1/1.18,p.x,p.y)},{passive:false});
+$('zoomIn').onclick=()=>zoom(.8);$('zoomOut').onclick=()=>zoom(1.25);$('fitView').onclick=fitView;$('panToggle').onclick=()=>{pan=!pan;$('panToggle').textContent='Pan: '+(pan?'bật':'tắt');svg.style.cursor=pan?'grab':''};
+$('fixture').replaceChildren(...FIXTURES.map((f,i)=>new Option(f.title,i)));$('fixture').onchange=()=>load(FIXTURES[+$('fixture').value]);$('loadFixture').onclick=()=>load(FIXTURES[+$('fixture').value]);
+$('addPiece').onclick=()=>{let set=Number($('setId').value);if(!Number.isInteger(set)||$('setId').value===''){notify('Set ID phải là số nguyên.');return}const t=input.pieces.find(p=>p.id===$('pieceType').value);if(!t)return;const p={set_id:set,piece_id:t.id};if(t.radius)p.center=[t.radius,t.radius];else{p.vertices=copy(t.vertices);const b=G.bounds(p);move(p,-b[0],-b[1])}output.placements.push(p);selected=output.placements.length-1;refresh()};
+$('clear').onclick=()=>{if(!output.placements.length||confirm('Xóa toàn bộ mảnh đã đặt?')){output={placements:[]};selected=-1;refresh()}};
+$('applyPos').onclick=()=>{const p=output.placements[selected],c=p&&centerOf(p),x=Number($('px').value),y=Number($('py').value),s=Number($('editSet').value);if(!c||![$('px'),$('py'),$('editSet')].every(e=>e.value!=='')||!Number.isFinite(x)||!Number.isFinite(y)||!Number.isInteger(s)){notify('Tọa độ hoặc set ID không hợp lệ.');return}move(p,x-c[0],y-c[1]);p.set_id=s;refresh()};
+$('rotate').onclick=()=>{const p=output.placements[selected],a=Number($('angle').value);if(!p||!Number.isFinite(a)||$('angle').value==='')return;if(p.vertices)p.vertices=G.transform(p.vertices,a*Math.PI/180,G.mean(p.vertices));refresh()};
+$('delete').onclick=()=>{if(selected<0)return;output.placements.splice(selected,1);selected=-1;refresh()};
+function download(name,data){const blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$('exportOutput').onclick=()=>download('placements.json',output);$('exportInput').onclick=()=>download('input.json',input);$('exportReport').onclick=()=>{const {fitted,...rest}=report;download('validation-report.json',rest)};
+function file(id,handler){$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{handler(JSON.parse(await f.text()));notify('Đã nạp '+f.name)}catch(err){notify('Không nạp được: '+err.message)}}}
+$('importInput').onclick=()=>$('inputFile').click();$('importOutput').onclick=()=>$('outputFile').click();
+file('inputFile',data=>{const err=G.inputErrors(data);if(err.length)throw Error(err.join(' '));input=data;output={placements:[]};selected=-1;$('description').textContent='Input tùy chỉnh';updateTypes();fitView();refresh()});
+file('outputFile',data=>{if(!data||!Array.isArray(data.placements))throw Error('Output cần mảng placements.');output=data;selected=-1;refresh()});
+load(FIXTURES[0]);
