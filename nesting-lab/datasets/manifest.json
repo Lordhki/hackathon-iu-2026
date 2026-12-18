@@ -1,112 +1,32 @@
 [
   {
-    "id": "01-rectangles",
-    "title": "01 · Hai bộ hợp lệ",
-    "description": "Hai bộ; xoay 90°, chạm mép, khe đúng 1 mm.",
-    "expected": {
-      "valid": true,
-      "n": 2,
-      "code": null
-    }
+    "id": "01-complementary-triangles",
+    "title": "01 · Complementary Triangles",
+    "description": "3 mảnh/bộ · Ghép tam giác lồi, kiểm tra cụm tuần hoàn."
   },
   {
-    "id": "02-concave",
-    "title": "02 · Tận dụng hõm chữ L",
-    "description": "Hình tròn trong hõm đa giác lõm; khe đúng 1 mm.",
-    "expected": {
-      "valid": true,
-      "n": 1,
-      "code": null
-    }
+    "id": "02-oblique-pieces",
+    "title": "02 · Oblique Pieces",
+    "description": "3 mảnh/bộ · Cạnh nghiêng, độ nhạy với góc xoay."
   },
   {
-    "id": "03-gap",
-    "title": "03 · Khe cắt thiếu",
-    "description": "Hai mảnh giao hoặc gần nhau hơn 1 mm.",
-    "expected": {
-      "valid": false,
-      "n": 0,
-      "code": "GAP"
-    }
+    "id": "03-u-pockets",
+    "title": "03 · U-shaped Pockets",
+    "description": "4 mảnh/bộ · Khai thác vùng lõm chữ U với hình tròn và thanh mỏng."
   },
   {
-    "id": "04-reflection",
-    "title": "04 · Phép lật bị cấm",
-    "description": "Lật đa giác bất đối xứng, giữ thứ tự đỉnh.",
-    "expected": {
-      "valid": false,
-      "n": 0,
-      "code": "RIGID"
-    }
+    "id": "04-hooks-crosses",
+    "title": "04 · Hooks & Crosses",
+    "description": "4 mảnh/bộ · Đan xen móc lõm sâu và hình chữ thập."
   },
   {
-    "id": "05-outside",
-    "title": "05 · Vượt biên",
-    "description": "Tâm hình tròn quá gần mép.",
-    "expected": {
-      "valid": false,
-      "n": 0,
-      "code": "BOUNDS"
-    }
+    "id": "05-garment-inspired",
+    "title": "05 · Garment-inspired",
+    "description": "8 mảnh/bộ · Nhiều loại rập may với số lượng khác nhau."
   },
   {
-    "id": "06-incomplete",
-    "title": "06 · Thiếu mảnh",
-    "description": "Một bộ thiếu hình tròn.",
-    "expected": {
-      "valid": false,
-      "n": 0,
-      "code": "QUANTITY"
-    }
-  },
-  {
-    "id": "07-missing-vertex",
-    "title": "07 · Thiếu đỉnh",
-    "description": "Đa giác thiếu một đỉnh.",
-    "expected": {
-      "valid": false,
-      "n": 0,
-      "code": "RIGID"
-    }
-  },
-  {
-    "id": "08-circles",
-    "title": "08 · Hai hình tròn",
-    "description": "Hai hình tròn cách đúng 1 mm, chạm mép vải.",
-    "expected": {
-      "valid": true,
-      "n": 1,
-      "code": null
-    }
-  },
-  {
-    "id": "09-empty",
-    "title": "09 · Bố cục rỗng",
-    "description": "Không có bộ nào: hợp lệ, WA = L×W.",
-    "expected": {
-      "valid": true,
-      "n": 0,
-      "code": null
-    }
-  },
-  {
-    "id": "10-one-bad-set",
-    "title": "10 · Một bộ bị lỗi",
-    "description": "Bộ 2 có va chạm nội bộ, bộ 1 giữ nguyên hợp lệ.",
-    "expected": {
-      "valid": false,
-      "n": 1,
-      "code": "GAP"
-    }
-  },
-  {
-    "id": "11-cross-set",
-    "title": "11 · Va chạm giữa hai bộ",
-    "description": "Hai hình tròn khác bộ trùng tâm; cả hai bộ bị đánh dấu.",
-    "expected": {
-      "valid": false,
-      "n": 0,
-      "code": "GAP"
-    }
+    "id": "06-small-many-pieces",
+    "title": "06 · Small Many Pieces",
+    "description": "8 mảnh/bộ · Nhiều cụm nhỏ, kiểm tra khả năng mở rộng."
   }
 ]

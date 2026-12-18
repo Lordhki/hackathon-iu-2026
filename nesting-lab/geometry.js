@@ -1,5 +1,5 @@
 /* Shared vector geometry and independent contest-rule validator (browser + Node). */
-(function(root,factory){const lib=factory();if(typeof module==='object'&&module.exports)module.exports=lib;else root.Nesting=lib})(globalThis,()=>{
+(function(root,factory){const lib=factory();if(typeof module==='object'&&module.exports)module.exports=lib;else {root.Nesting=lib;root.NestingGeometryFactory=factory}})(globalThis,()=>{
 'use strict';
 const EPS=1e-6,GAP=1;
 const point=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);

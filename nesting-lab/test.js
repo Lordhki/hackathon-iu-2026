@@ -1,6 +1,16 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),G=require('./geometry');require('./fixtures');
+const assert=require('node:assert/strict'),fs=require('node:fs'),G=require('./geometry');const FIXTURES=require('./test-fixtures');
+require('./fixtures');
 let passed=0;function test(name,fn){fn();passed++;console.log('PASS',name)}
-for(const f of FIXTURES)test(f.id,()=>{const r=G.validate(f.input,f.output);assert.equal(r.valid,f.expected.valid);assert.equal(r.n,f.expected.n);if(f.expected.code)assert(r.errors.some(e=>e.code===f.expected.code));assert.equal(r.strictWaste,r.valid?r.waste:f.input.L*f.input.W);assert.deepEqual(JSON.parse(fs.readFileSync(__dirname+'/datasets/'+f.id+'.input.json')),f.input);assert.deepEqual(JSON.parse(fs.readFileSync(__dirname+'/datasets/'+f.id+'.output.json')),f.output)});
+for(const f of FIXTURES)test(f.id,()=>{const r=G.validate(f.input,f.output);assert.equal(r.valid,f.expected.valid);assert.equal(r.n,f.expected.n);if(f.expected.code)assert(r.errors.some(e=>e.code===f.expected.code));assert.equal(r.strictWaste,r.valid?r.waste:f.input.L*f.input.W)});
+test('browser fixtures match manifest and dataset JSON',()=>{
+  const manifest=require('./datasets/manifest.json');
+  assert.deepEqual(globalThis.FIXTURES.map(f=>f.id),manifest.map(f=>f.id));
+  for(const f of globalThis.FIXTURES){
+    assert.deepEqual(JSON.parse(fs.readFileSync(__dirname+'/datasets/'+f.id+'.input.json')),f.input);
+    assert.deepEqual(f.output,{placements:[]});
+    assert.deepEqual(G.inputErrors(f.input),[]);
+  }
+});
 const rect=(x,y,w,h)=>({vertices:[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]});
 test('polygon containment',()=>assert.equal(G.distance(rect(0,0,20,20),rect(3,3,2,2)),0));
 test('polygon crossing',()=>assert.equal(G.distance(rect(0,3,10,4),rect(3,0,4,10)),0));

@@ -1,17 +1,39 @@
 # Nesting Lab — IT Hackathon 2026
 
-Bản thử nghiệm 0.1: cơ sở kiểm thử trước khi viết thuật toán packing.
+Bản thử nghiệm 0.2: visualizer, validator và giao diện chạy baseline Strategy II.
 
 ## Chạy offline
 
 Mở `index.html` bằng Brave/Firefox/Chromium sau khi giải nén. Không cần server,
-npm install hay Internet. Bản HTML độc lập được cung cấp riêng cũng có các chức năng tương tự.
-Dữ liệu không được gửi đi.
+npm install hay Internet. Giữ nguyên cấu trúc repo vì trang dùng chung solver
+trong `experiments/periodic-boundary/`. Bản HTML độc lập v0.1 trước đó không
+có solver mới. Dữ liệu được xử lý trong trình duyệt, không được gửi đi.
 
-- Chọn một fixture từ danh sách.
-- Nạp input JSON rồi output JSON tùy chọn. Nạp input sẽ đặt lại output rỗng.
-- Chọn mảnh, kéo thả, xoay tương đối, nhập tọa độ trung bình các đỉnh/tâm,
-  đổi set_id. Di chuyển không tự ép mảnh vào trạng thái hợp lệ.
+1. Chọn một trong [6 dataset thử nghiệm](datasets/README.md) hoặc **Nhập input JSON** (chỉ input là đủ). Mẫu mới bắt đầu với bố cục rỗng.
+2. Đặt ngân sách tìm kiếm, bước xoay, số lớp mở rộng và tỷ lệ mở khóa (mặc định
+   5 giây, 90°, 2 lớp, 50%).
+3. Bấm **Chạy solver**. Web Worker chạy chính solver của CLI ở background.
+   **Dừng** hủy lần chạy và giữ bố cục trước đó.
+4. Chọn **Pha 1** hoặc **Pha 2** để chuyển giữa hai snapshot. Mặc định hiển
+   thị pha 2. Xuất output JSON theo bố cục đang hiển thị, hoặc metrics JSON
+   của lần chạy gốc riêng.
+5. Xem log từng lớp và ROI ở dưới canvas. Chỉnh sửa thủ công không thay đổi
+   snapshot solver đã lưu; chọn lại pha để phục hồi snapshot.
+
+Nếu trình duyệt chặn Blob Worker khi mở file cục bộ, chạy tùy chọn
+`python3 -m http.server 8000` từ root repo rồi mở
+`http://localhost:8000/nesting-lab/`. Không cần API backend.
+
+## Tương tác trên canvas
+
+- Nạp output JSON tùy chọn sau khi nhập đúng input; đổi input sẽ xóa bố cục hiện tại.
+- Bấm chọn mảnh và kéo trực tiếp để di chuyển. Với đa giác, kéo tay nắm ↻
+  để xoay quanh trung bình các đỉnh; hình tròn không cần xoay. Không còn
+  panel chỉnh tọa độ/góc bằng số. Di chuyển và xoay không tự ép mảnh vào
+  trạng thái hợp lệ; validator vẫn cập nhật lỗi.
+- Chuột phải trực tiếp trên đa giác hoặc hình tròn để mở menu đổi Set ID/xóa mảnh.
+  Menu tự đóng khi bấm ngoài, Escape hoặc chuyển bố cục. Vẫn có thể dùng sidebar
+  để gán Set ID và thanh canvas hoặc phím Delete để xóa mảnh đã chọn.
 - Thêm mảnh vào bộ chỉ định; validator kiểm tra số lượng, không tự ghép bộ.
 - Zoom bằng con lăn, bật Pan rồi kéo canvas, Fit để trở lại toàn tấm.
 - Xuất input, placements và report JSON.
@@ -20,15 +42,20 @@ Dữ liệu không được gửi đi.
 
 - geometry.js: kiểm tra hình học độc lập, dùng trong browser hoặc Node.js (CommonJS).
 - app.js / index.html: giao diện offline.
-- datasets/: 11 cặp input/output và manifest (kết quả kỳ vọng).
-- fixtures.js: các fixture nhúng cho giao diện offline.
-- make_fixtures.py: sinh lại dữ liệu xác định, không cần thư viện ngoài.
+- solver-worker.js: tạo Blob Web Worker từ cùng factory hình học và solver.
+- test-worker.js / test-app.js: kiểm tra worker protocol và wiring giao diện (Node).
+- datasets/: 6 input JSON thực nghiệm và manifest danh sách mẫu.
+- fixtures.js: dữ liệu nhúng từ manifest cho giao diện offline.
+- test-fixtures.js: 11 fixture kiểm thử hồi quy cũ, không xuất hiện trong dropdown.
+- make_fixtures.py: đọc manifest và input JSON, sinh lại fixtures.js (không thay đổi dataset).
 - test.js: kiểm thử hồi quy geometry và toàn bộ fixture.
 - check.js: CLI kiểm tra input/output tùy ý.
 
 ```bash
 node test.js
-node check.js datasets/01-rectangles.input.json datasets/01-rectangles.output.json
+node test-worker.js
+node test-app.js
+node check.js ../experiments/periodic-boundary/evidence/02-concave.input.json ../experiments/periodic-boundary/evidence/02-concave.manual-8.output.json
 python3 make_fixtures.py
 ```
 
@@ -50,7 +77,7 @@ CLI exit code: 0 hợp lệ, 1 vi phạm ràng buộc, 2 lỗi đọc/JSON/cách
 
 ## Phạm vi và giới hạn
 
-Đây là validator độc lập thực hiện theo mô tả đề, KHÔNG phải checker chính thức
+Đây là validator kiểm tra lại bố cục theo mô tả đề, dùng chung primitive hình học với solver, KHÔNG phải checker chính thức
 của ban tổ chức. Chưa đối chiếu kết quả với checker chính thức. Số thực IEEE 754
 double được dùng; không phải thư viện robust/exact arithmetic. Các trường
 hợp suy biến, cực lớn hoặc sát ngưỡng cần đối chiếu thêm. Độ chính xác tối đa
@@ -66,11 +93,16 @@ không thể gắn vào bộ cụ thể và làm toàn output invalid.
 
 Trình hiển thị vẽ bản sao khớp chính xác khi có thể, nếu không dùng tọa độ
 đã nộp để quan sát lỗi. Tọa độ xoay quanh trung bình đỉnh, hợp lệ theo đề.
-Không có thuật toán packing tự động; không thực thi giới hạn 120 giây của solver.
+Solver tự động là baseline C1 + bounded boundary repair. Ngân sách search
+là mềm, không bảo đảm hard timeout 120 giây; người dùng có thể dừng Worker.
 
 ## Fixture
 
-11 fixture tổng hợp (không phải dataset huấn luyện chính thức):
+6 dataset mới được chọn trực tiếp trong dropdown, mỗi mẫu mở với bố cục rỗng.
+Khi thay đổi manifest hoặc input JSON, chạy `python3 make_fixtures.py` trong
+thư mục này để đồng bộ giao diện offline.
+
+11 fixture hồi quy cũ được lưu riêng trong test-fixtures.js:
 
 - Hai bộ hợp lệ, xoay 90°, chạm biên, khe đúng 1 mm.
 - Hình tròn trong hõm chữ L, khe đúng 1 mm.
@@ -84,5 +116,6 @@ Không có thuật toán packing tự động; không thực thi giới hạn 12
 - Một bộ lỗi, một bộ hợp lệ.
 - Va chạm giữa hai bộ.
 
-24 test Node đã pass. Kiểm tra UI bằng trình duyệt chưa hoàn thành do binary
-Chromium trong môi trường xây dựng không có sẵn; JS đã được kiểm tra cú pháp.
+49 kiểm thử tự động đã pass: 25 geometry/fixture, 11 solver, 3 worker protocol và 10 wiring UI. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
+Chưa kiểm tra trực tiếp trên Chromium/Brave vì không có browser binary hoạt động
+trong môi trường xây dựng.
