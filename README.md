@@ -35,6 +35,8 @@ Với diện tích một bộ là $A$ và số bộ hợp lệ là $n$, hàm m�
 
 ### Phạm vi ứng dụng
 
+Bổ sung nghiên cứu mở rộng: [Semiconductor / EDA và hai phương án pha 2](docs/PHASE2_AND_SEMICONDUCTOR.md). Reticle floorplanning/MPW là ứng dụng lân cận gần nhất; macro placement, chiplet và photonic IC cần mục tiêu và ràng buộc riêng. Chưa triển khai, không thay đổi trọng tâm may/CNC/da thuộc.
+
 Tập trung vào **2D irregular nesting** cho may mặc, CNC/gia công tấm và da thuộc; composite, nội thất là các ứng dụng lân cận. Bài toán mở rộng có thể gồm nhiều bộ sản phẩm, vùng lỗi/vật liệu bất quy tắc, giới hạn hướng sợi/góc xoay và chi phí gia công.
 
 Một hướng mở rộng là tối ưu tuần tự các bộ A, B, C trên vùng dư của bước trước. Cách này có thể tái sử dụng pipeline hiện tại nhưng phụ thuộc thứ tự ưu tiên và có nguy cơ bỏ lỡ cách ghép giữa các bộ. Đây là giả thuyết nghiên cứu, chưa triển khai. Không mở rộng scope hiện tại sang 3D hoặc resource scheduling.
@@ -76,6 +78,8 @@ Một hướng mở rộng là tối ưu tuần tự các bộ A, B, C trên vù
 **Trade-off:** có thể tạo nghiệm ban đầu nhanh và kiểm soát ngân sách thời gian; boundary effect, phân mảnh khoảng trống, local optimum và phụ thuộc chất lượng pha 1.
 
 #### Optional refinements for Phase 2
+
+Hai phương án nghiên cứu tiếp theo đã ghi chi tiết trong [Phase 2 alternatives](docs/PHASE2_AND_SEMICONDUCTOR.md#1-hai-phương-án-pha-2): **A — independent X–Y adaptive L-region** (ROI diện tích, patience, bounded search), **B — selective boundary imprint** (trace theo độ hữu ích, giữ geometry gốc). Benchmark độc lập với baseline và global insertion trước khi kết hợp.
 
 - **Rectangular residual space:** lấy bounding rectangle của pha 1, tạo vùng chữ L ngoài nó (hai hình chữ nhật); nhanh nhưng bỏ sót phần lõm.
 - **Implicit free space:** kiểm tra vật cản lân cận bằng spatial index thay vì trace toàn bộ đa giác không gian trống.
