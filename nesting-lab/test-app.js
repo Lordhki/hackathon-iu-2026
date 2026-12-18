@@ -3,12 +3,16 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {solve}=require('../experiments/periodic-boundary/solver');
 class Element {
-  constructor(){this.children=[];this.attrs=new Map();this.style={};this.value='';this.hidden=false;this.disabled=false;this.textContent='';}
+  constructor(){this.children=[];this.attrs=new Map();this.style={};this.value='';this.hidden=false;this.disabled=false;this.textContent='';this.listeners=new Map();}
   replaceChildren(...children){this.children=children;}
   append(...children){this.children.push(...children);}
   setAttribute(k,v){this.attrs.set(k,String(v));}
   getAttribute(k){return this.attrs.get(k)??null;}
-  addEventListener(){}
+  addEventListener(name,handler){this.listeners.set(name,handler);}
+  fire(name,e){this.listeners.get(name)?.(e);}
+  createSVGPoint(){return {x:0,y:0,matrixTransform(){return {x:this.x,y:this.y}}}}
+  getScreenCTM(){return {a:1,inverse(){return this}}}
+  setPointerCapture(){}
   checkValidity(){return true;}
   click(){this.onclick?.();}
 }
@@ -21,7 +25,7 @@ const jobs=[];
 const context=vm.createContext({
   console,performance,structuredClone,setInterval,clearInterval,setTimeout,requestAnimationFrame:()=>1,
   confirm:()=>true,Option:class extends Element{constructor(text,value){super();this.textContent=text;this.value=value;}},
-  document:{getElementById:$,createElement:()=>new Element(),createElementNS:()=>new Element(),createTextNode:s=>s},
+  document:{getElementById:$,createElement:()=>new Element(),createElementNS:()=>new Element(),createTextNode:s=>s,addEventListener(){}},
   NestingWorker:{createWorker(){const job={worker:{postMessage(data){job.data=structuredClone(data);}},close(){job.closed=true;}};jobs.push(job);return job;}}
 });
 for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),context,{filename:f});
@@ -61,4 +65,38 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   failed.worker.onmessage({data:{ok:false,error:'test error'}});
   assert(failed.closed);assert(!$('runSolver').disabled);assert($('solverStatus').textContent.includes('test error'));
   console.log('PASS worker errors restore controls');
+  // Select polygon and rotate it by dragging the visible SVG handle.
+  await $('outputFile').onchange({target:{files:[{name:'result.json',text:async()=>JSON.stringify(result.output)}]}});
+  const canvas=$('canvas');
+  const get=source=>vm.runInContext(source,context);
+  const event=(target,x,y)=>({target,clientX:x,clientY:y,button:0,pointerId:1});
+  function descendants(node){return [node,...node.children.flatMap(descendants)]}
+  const findAttr=(key,value)=>descendants(canvas).find(node=>node.getAttribute(key)===String(value));
+  const original=structuredClone(get('output.placements[0]'));
+  canvas.fire('pointerdown',event(findAttr('data-i',0),100,1400));
+  canvas.fire('pointerup',{});
+  const handle=findAttr('data-rotate',0);
+  assert(handle,'selected polygon must have rotate handle');
+  const x=Number(handle.getAttribute('cx')),y=Number(handle.getAttribute('cy'));
+  const pivot=get('G.mean(output.placements[0].vertices)');
+  const px=pivot[0],py=input.W-pivot[1];
+  canvas.fire('pointerdown',event(handle,x,y));
+  canvas.fire('pointermove',event(handle,px+(y-py),py-(x-px)));
+  canvas.fire('pointerup',{});
+  const actual=structuredClone(get('output.placements[0]'));
+  const geometry=require('./geometry');
+  const fit=geometry.fit(original.vertices,actual.vertices);
+  assert(Math.abs(fit.angle-Math.PI/2)<1e-9);
+  assert(fit.error<1e-6);
+  assert(geometry.mean(actual.vertices).every((v,i)=>Math.abs(v-pivot[i])<1e-6));
+  assert.equal($('showFinal').getAttribute('aria-pressed'),'false');
+  console.log('PASS direct 90-degree handle rotation preserves shape and center');
+  canvas.fire('pointerdown',event(findAttr('data-i',1),450,1000));
+  canvas.fire('pointerup',{});
+  assert(!findAttr('data-rotate',1),'circle must not have rotate handle');
+  $('setId').value='42';$('assignSet').click();assert.equal(get('output.placements[1].set_id'),42);
+  const length=get('output.placements.length');
+  $('delete').click();assert.equal(get('output.placements.length'),length-1);
+  assert($('delete').disabled);
+  console.log('PASS circle has no handle; set assignment and deletion remain available');
 })().catch(error=>{console.error(error);process.exitCode=1;});

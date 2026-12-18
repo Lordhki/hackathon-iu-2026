@@ -91,3 +91,46 @@ Số đo runtime từ synthetic fixture nhỏ không đại diện cho giới h�
 - Solver và validator dùng chung geometry.js (kiểm tra riêng bố cục nhưng
   không độc lập về primitive); chưa đối chiếu checker chính thức.
 - Không chốt JS cho phiên bản cuối; Jagua/Sparrow vẫn là hướng POC riêng.
+
+## 2026-12-18 — Phát hiện bỏ sót vùng lõi trên 02-concave
+
+Thực nghiệm manual bằng Nesting Lab: dữ liệu `nesting-lab/datasets/02-concave.input.json`,
+ngân sách 5000 ms, bước xoay 90°, tối đa 2 lớp và mở khóa 50%.
+
+| Kết quả | Số bộ | Utilization |
+|---|---:|---:|
+| Pha 1 | 5 | 30,91% |
+| Pha 2, layer 1 | 6 | 37,09% |
+| Pha 2, layer 2 | 7 | 43,27% |
+| Bổ sung thủ công vào nghiệm pha 2 (không dịch chuyển 7 bộ cũ) | 8 | 49,45% |
+
+Người dùng cung cấp một bộ thứ 8 (L quay -160°, C) đặt trong vùng dư.
+Tệp [evidence/02-concave.manual-8.output.json](evidence/02-concave.manual-8.output.json)
+ghép 7 bộ baseline tái lập với đúng hai mảnh người dùng cung cấp.
+Kiểm tra từ root:
+
+```bash
+node nesting-lab/check.js nesting-lab/datasets/02-concave.input.json experiments/periodic-boundary/evidence/02-concave.manual-8.output.json
+```
+
+Validator xác nhận 8 bộ hợp lệ; khe nhỏ nhất từ L mới đến các mảnh khác
+khoảng 6,99 mm. Không phải checker chính thức hay chứng minh tối ưu.
+
+Metrics của hai lần chạy do người dùng gửi: 21,6 ms và 25,9 ms tổng,
+`stopReason: max_layers`, chứ không hết ngân sách. Layer 1 có thêm một bộ
+dù deltaS ≈ 0; layer 2 deltaS ≈ 282.864 mm² (giảm diện tích dư trong R).
+Điều này minh họa nhược điểm của việc lấy deltaS riêng lẻ làm tiêu chí dừng.
+
+Nguyên nhân: `placeOne` loại vị trí có x < rx và y < ry trong hình chữ nhật
+lõi, dù các mảnh ở lõi chỉ chiếm một phần. Khóa mảnh không cần đồng nghĩa
+với khóa toàn bộ không gian bên trong lõi.
+
+Thí nghiệm cục bộ (không thay đổi solver đã commit): giữ nguyên 7 bộ,
+cho phép existing candidate search đặt thêm mảnh trên toàn tấm
+(core = [0,0]), vẫn bước 90°. Thu được 8 bộ hợp lệ với cách đặt khác
+(L quay 180°); một lượt đo tăng thêm khoảng 24,8 ms. Đây là kết quả
+single-fixture, không phải benchmark thống kê.
+
+**Hướng thử tiếp theo:** global residual insertion (khóa các mảnh nhưng
+cho phép đặt vào mọi vùng trống), trước/sau bounded boundary repair.
+So sánh với baseline ở cùng ngân sách, chưa bật mặc định trong solver.

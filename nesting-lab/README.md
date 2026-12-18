@@ -26,8 +26,12 @@ Nếu trình duyệt chặn Blob Worker khi mở file cục bộ, chạy tùy ch
 
 - Chọn một fixture từ danh sách.
 - Nạp input JSON rồi output JSON tùy chọn. Nạp input sẽ đặt lại output rỗng.
-- Chọn mảnh, kéo thả, xoay tương đối, nhập tọa độ trung bình các đỉnh/tâm,
-  đổi set_id. Di chuyển không tự ép mảnh vào trạng thái hợp lệ.
+- Bấm chọn mảnh và kéo trực tiếp để di chuyển. Với đa giác, kéo tay nắm ↻
+  để xoay quanh trung bình các đỉnh; hình tròn không cần xoay. Không còn
+  panel chỉnh tọa độ/góc bằng số. Di chuyển và xoay không tự ép mảnh vào
+  trạng thái hợp lệ; validator vẫn cập nhật lỗi.
+- Đổi set_id bằng ô Set ID và nút **Gán Set ID cho mảnh đã chọn** ở sidebar.
+  Xóa mảnh đã chọn bằng nút **Xóa mảnh** trên thanh canvas hoặc phím Delete.
 - Thêm mảnh vào bộ chỉ định; validator kiểm tra số lượng, không tự ghép bộ.
 - Zoom bằng con lăn, bật Pan rồi kéo canvas, Fit để trở lại toàn tấm.
 - Xuất input, placements và report JSON.
@@ -105,7 +109,7 @@ là mềm, không bảo đảm hard timeout 120 giây; người dùng có thể 
 - Một bộ lỗi, một bộ hợp lệ.
 - Va chạm giữa hai bộ.
 
-24 test geometry, 11 test solver, 3 test worker protocol và 4 test wiring UI
+24 test geometry, 11 test solver, 3 test worker protocol và 6 test wiring UI
 đã pass. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
 Chưa kiểm tra trực tiếp trên Chromium/Brave vì không có browser binary hoạt động
 trong môi trường xây dựng.
