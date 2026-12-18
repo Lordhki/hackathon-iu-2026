@@ -33,6 +33,18 @@ function drawRotationHandle(){
 }
 function centerOf(p){return Array.isArray(p.center)&&p.center.length===2&&p.center.every(Number.isFinite)?p.center.slice():Array.isArray(p.vertices)&&p.vertices.length&&p.vertices.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite))?G.mean(p.vertices):null}
 function shapeOf(p){if(!p)return null;const t=input.pieces.find(t=>t.id===p.piece_id);if(!t)return null;if(t.radius&&Array.isArray(p.center)&&p.center.length===2&&p.center.every(Number.isFinite))return {center:p.center,radius:t.radius};if(Array.isArray(p.vertices)&&p.vertices.length>=2&&p.vertices.every(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite)))return {vertices:p.vertices};return null}
+function drawPhase1Boundary(){
+  // Keep the original phase-1 bounding rectangle as a reference, even in phase 2.
+  const p=solverResult?.metrics?.phase1;
+  const [X,Y]=p?.rectangle||[];
+  const visible=!!(p?.sets>0&&Number.isFinite(X)&&Number.isFinite(Y)&&X>0&&Y>0&&X<=input.L&&Y<=input.W);
+  $('phase1BoundaryLegend').hidden=!visible;
+  if(!visible)return;
+  const layer=el('g',{id:'phase1Boundary','aria-label':'Biên chữ L của pha 1 ban đầu','pointer-events':'none'});
+  const style={stroke:'#ff5555','stroke-width':2,'stroke-dasharray':'2 6','stroke-linecap':'round','vector-effect':'non-scaling-stroke','pointer-events':'none'};
+  el('line',{...style,x1:X,y1:0,x2:X,y2:input.W},layer);
+  el('line',{...style,x1:0,y1:input.W-Y,x2:input.L,y2:input.W-Y},layer);
+}
 function draw(){if(!input||!view)return;svg.replaceChildren();applyView();
  const step=input.L>=3000?500:100,defs=el('defs',{}),pattern=el('pattern',{id:'grid',width:step,height:step,patternUnits:'userSpaceOnUse'},defs);el('path',{d:'M '+step+' 0 L 0 0 0 '+step,fill:'none',stroke:'#b1c3cd','stroke-opacity':'.16','stroke-width':1,'vector-effect':'non-scaling-stroke'},pattern);
  el('rect',{x:0,y:0,width:input.L,height:input.W,fill:'#273d46',stroke:'#9aabb4','stroke-width':1.6,'vector-effect':'non-scaling-stroke'});el('rect',{x:0,y:0,width:input.L,height:input.W,fill:'url(#grid)'});
@@ -42,6 +54,7 @@ function draw(){if(!input||!view)return;svg.replaceChildren();applyView();
  if(s.center)el('circle',{...attr,cx:s.center[0],cy:input.W-s.center[1],r:s.radius});else el('polygon',{...attr,points:s.vertices.map(v=>v[0]+','+(input.W-v[1])).join(' ')});
  const c=s.center||G.mean(s.vertices),b=G.bounds(s),size=Math.max(1,Math.min((b[2]-b[0])*.21,(b[3]-b[1])*.25,110));const label=el('text',{x:c[0],y:input.W-c[1],class:'piece-label','font-size':size});label.textContent=p.piece_id+'·'+p.set_id;
  });
+ drawPhase1Boundary();
  drawRotationHandle();
 }
 function refresh(){closePieceMenu();report=G.validate(input,output);$('count').textContent=report.n;$('usage').textContent=(report.utilization*100).toFixed(2)+'%';$('waste').textContent=fmt(report.waste);$('upper').textContent=report.upperBound;$('status').textContent=report.valid?'Hợp lệ theo validator':'Không hợp lệ · '+report.errors.length+' lỗi';$('status').className='status'+(report.valid?'':' bad');$('strict').textContent='WA thận trọng: '+fmt(report.strictWaste)+' mm²'+(input.L!==6000||input.W!==1500?' · Kích thước thử nghiệm khác đề':'');$('errors').replaceChildren(...report.errors.map(e=>{const d=document.createElement('div');d.className='err';const b=document.createElement('b');b.textContent=e.code;d.append(b,document.createTextNode(e.message));return d}));$('pieceCount').textContent='('+output.placements.length+')';$('pieceList').replaceChildren(...output.placements.map((p,i)=>{const b=document.createElement('button');b.className='item'+(i===selected?' sel':'')+(report.invalidIndices.includes(i)||report.badSets.includes(p?.set_id)?' bad':'');b.textContent='#'+(i+1)+'  '+(p?.piece_id??'?')+' · bộ '+(p?.set_id??'?');b.onclick=()=>{selected=i;refresh()};return b}));$('json').textContent=JSON.stringify(output,null,2);

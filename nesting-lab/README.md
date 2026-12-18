@@ -19,6 +19,10 @@ có solver mới. Dữ liệu được xử lý trong trình duyệt, không đ�
    của lần chạy gốc riêng.
 5. Xem log từng lớp và ROI ở dưới canvas. Chỉnh sửa thủ công không thay đổi
    snapshot solver đã lưu; chọn lại pha để phục hồi snapshot.
+6. Hai đường chấm đỏ đi qua X/Y lớn nhất của pha 1 (từ metrics) cho thấy vùng lõi
+   và phần chữ L ban đầu. Đường giữ nguyên ở cả hai snapshot và khi chỉnh sửa
+   thủ công để đối chiếu; không biểu diễn lõi đã mở khóa theo từng layer.
+   Đường chỉ xuất hiện khi pha 1 có nghiệm, tự ẩn khi nạp input mới.
 
 Nếu trình duyệt chặn Blob Worker khi mở file cục bộ, chạy tùy chọn
 `python3 -m http.server 8000` từ root repo rồi mở
@@ -116,6 +120,6 @@ thư mục này để đồng bộ giao diện offline.
 - Một bộ lỗi, một bộ hợp lệ.
 - Va chạm giữa hai bộ.
 
-49 kiểm thử tự động đã pass: 25 geometry/fixture, 11 solver, 3 worker protocol và 10 wiring UI. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
+51 kiểm thử tự động đã pass: 25 geometry/fixture, 11 solver, 3 worker protocol và 12 wiring UI. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
 Chưa kiểm tra trực tiếp trên Chromium/Brave vì không có browser binary hoạt động
 trong môi trường xây dựng.

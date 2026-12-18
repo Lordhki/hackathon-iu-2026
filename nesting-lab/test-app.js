@@ -35,6 +35,8 @@ const context=vm.createContext({
 });
 for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),context,{filename:f});
 (async()=>{
+  const boundary=()=>$('canvas').children.find(e=>e.getAttribute('id')==='phase1Boundary');
+  assert.equal(boundary(),undefined);assert($('phase1BoundaryLegend').hidden);
   const manifest=require('./datasets/manifest.json');
   assert.equal($('fixture').children.length,manifest.length);
   for(let i=0;i<manifest.length;i++){
@@ -57,8 +59,22 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   assert.equal($('showFinal').getAttribute('aria-pressed'),'true');
   assert(!$('solverResults').hidden);
   assert.equal($('solverIterations').children.length,result.metrics.phase2.iterations.length);
-  $('showPhase1').click();assert.equal($('count').textContent,5);
-  $('showFinal').click();assert.equal($('count').textContent,7);
+  const [X,Y]=result.metrics.phase1.rectangle;
+  function checkBoundary(){
+    const layer=boundary();assert(layer);assert.equal(layer.children.length,2);
+    assert(!$('phase1BoundaryLegend').hidden);
+    assert.equal(layer.getAttribute('pointer-events'),'none');
+    const [vertical,horizontal]=layer.children;
+    const lineCoords=line=>['x1','y1','x2','y2'].map(k=>Number(line.getAttribute(k)));
+    assert.deepEqual(lineCoords(vertical),[X,0,X,input.W]);
+    assert.deepEqual(lineCoords(horizontal),[0,input.W-Y,input.L,input.W-Y]);
+    for(const line of layer.children){assert.equal(line.getAttribute('stroke'),'#ff5555');assert.equal(line.getAttribute('stroke-dasharray'),'2 6');assert.equal(line.getAttribute('pointer-events'),'none');}
+  }
+  checkBoundary();
+  $('showPhase1').click();assert.equal($('count').textContent,5);checkBoundary();
+  $('showFinal').click();assert.equal($('count').textContent,7);checkBoundary();
+  $('zoomIn').click();checkBoundary();$('fitView').click();
+  console.log('PASS fixed phase-1 dotted boundary in both snapshots and after zoom');
   console.log('PASS import JSON, run, phase switching, iteration log');
   $('runSolver').click();
   const cancelled=jobs.at(-1);
@@ -73,6 +89,7 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   stale.worker.onmessage({data:{ok:true,result}});
   assert(stale.closed);
   assert($('solverResults').hidden);assert.equal($('count').textContent,0);
+  assert.equal(boundary(),undefined);assert($('phase1BoundaryLegend').hidden);
   console.log('PASS importing input resets solver state');
   $('runSolver').click();
   const failed=jobs.at(-1);
@@ -141,4 +158,12 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   const emptyCount=get('output.placements.length');
   $('contextDelete').click();assert.equal(get('output.placements.length'),emptyCount);
   console.log('PASS context menu dismisses on Escape, outside click and layout replacement');
+  const impossible={L:100,W:100,pieces:[{id:'C',quantity:1,radius:60}]};
+  await $('inputFile').onchange({target:{files:[{name:'empty-phase1.json',text:async()=>JSON.stringify(impossible)}]}});
+  $('runSolver').click();const emptyJob=jobs.at(-1);
+  const emptyResult=solve(emptyJob.data.input,emptyJob.data.options);
+  assert.equal(emptyResult.metrics.phase1.sets,0);
+  emptyJob.worker.onmessage({data:{ok:true,result:emptyResult}});
+  assert.equal($('count').textContent,0);assert.equal(boundary(),undefined);assert($('phase1BoundaryLegend').hidden);
+  console.log('PASS empty phase 1 hides boundary and legend');
 })().catch(error=>{console.error(error);process.exitCode=1;});
