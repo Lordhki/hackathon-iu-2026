@@ -7,11 +7,11 @@ const nodeSolver=require('../experiments/periodic-boundary/solver');
 const G=require('./geometry');
 const {workerSource}=require('./solver-worker');
 const context=vm.createContext({});
-for(const path of [__dirname+'/geometry.js',__dirname+'/../experiments/periodic-boundary/solver.js'])
+for(const path of [__dirname+'/geometry.js',__dirname+'/../experiments/periodic-boundary/vendor/clipper.js',__dirname+'/../experiments/periodic-boundary/nfp.js',__dirname+'/../experiments/periodic-boundary/solver.js'])
   vm.runInContext(fs.readFileSync(path,'utf8'),context,{filename:path});
 assert.equal(typeof context.NestingGeometryFactory,'function');
 assert.equal(typeof context.NestingSolverFactory,'function');
-const script=workerSource(context.NestingGeometryFactory,context.NestingSolverFactory);
+const script=workerSource(context.NestingGeometryFactory,context.NestingSolverFactory,context.NestingNfpFactory,context.ClipperFactory);
 function run(input,options){
   const bootstrap=`const {parentPort}=require('node:worker_threads');
 const self={postMessage:msg=>parentPort.postMessage(msg)};
@@ -29,6 +29,12 @@ parentPort.on('message',data=>self.onmessage({data}));`;
 (async()=>{
   const input=require('./test-fixtures').find(f=>f.id==='02-concave').input;
   const options={timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:.5};
+  for(const mode of ['baseline-global','nfp','nfp-global']){
+    const o={...options,mode},a=await run(input,o);
+    assert(a.ok,a.error);assert.deepEqual(a.result.output,nodeSolver.solve(input,o).output);
+    assert(G.validate(input,a.result.output).valid);
+  }
+  console.log('PASS global and NFP modes match offline Worker');
   const actual=await run(input,options),expected=nodeSolver.solve(input,options);
   assert(actual.ok,actual.error);
   assert.deepEqual(actual.result.output,expected.output);

@@ -6,7 +6,7 @@ test('browser fixtures match manifest and dataset JSON',()=>{
   const manifest=require('./datasets/manifest.json');
   assert.deepEqual(globalThis.FIXTURES.map(f=>f.id),manifest.map(f=>f.id));
   for(const f of globalThis.FIXTURES){
-    assert.deepEqual(JSON.parse(fs.readFileSync(__dirname+'/datasets/'+f.id+'.input.json')),f.input);
+    assert.deepEqual(JSON.parse(fs.readFileSync(__dirname+'/datasets/'+(f.file||f.id+'.input.json'))),f.input);
     assert.deepEqual(f.output,{placements:[]});
     assert.deepEqual(G.inputErrors(f.input),[]);
   }
@@ -25,4 +25,16 @@ test('epsilon exceeded',()=>{const f=structuredClone(FIXTURES[7]);f.output.place
 test('out-of-range epsilon',()=>{const f=structuredClone(FIXTURES[7]);f.output.placements[0].center=[299.9999995,300];assert(G.validate(f.input,f.output).valid);f.output.placements[0].center=[299.999998,300];assert(!G.validate(f.input,f.output).valid)});
 test('invalid input bowtie',()=>assert(G.inputErrors({L:6000,W:1500,pieces:[{id:'X',quantity:1,vertices:[[0,0],[10,10],[0,10],[10,0]]}]}).length));
 test('unknown ID, malformed placement',()=>{let f=structuredClone(FIXTURES[1]);f.output.placements.push(null,{set_id:1,piece_id:'UNKNOWN'});assert(!G.validate(f.input,f.output).valid)});
+test('missing dimensions, invalid input and short collinear edges',()=>{
+ const p={id:'x',quantity:1,vertices:[[0,0],[0.000001,0],[10,0],[10,2],[0,2]]};
+ const input={pieces:[p]};
+ assert.deepEqual(G.inputErrors(input),[]);
+ assert.equal(G.validate(input,{placements:[]}).waste,9000000);
+ assert.equal(G.normalizeInput({...input,L:12}).W,1500);
+ assert(!('L' in input));
+ for(const change of [{id:' '},{quantity:41},{quantity:0},{vertices:[[0,0],[1,1],[1,1]]}])
+   assert(G.inputErrors({pieces:[{...p,...change}]}).length);
+ for(const radius of [0,-1,NaN])assert(G.inputErrors({pieces:[{id:'x',quantity:1,radius}]}).length);
+ assert(G.inputErrors({...input,L:null}).length);
+});
 console.log(passed+' tests passed');

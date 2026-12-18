@@ -4,7 +4,9 @@ Nghiên cứu thuật toán xếp các mảnh rập bất quy tắc lên một t
 
 ## Quick start
 
-**Chạy trực tiếp offline:** mở [`nesting-lab/index.html`](nesting-lab/index.html) bằng trình duyệt, chọn một trong 6 dataset hoặc nhập input JSON, sau đó bấm **Chạy solver**. Chọn **Pha 1 / Pha 2** để so sánh. Có thể kéo, xoay tự do đa giác bằng tay nắm, nhấn chuột phải để đổi Set ID hoặc xóa mảnh. Xuất output đang hiển thị và metrics của lần chạy gốc riêng biệt.
+**Chạy trực tiếp offline:** mở [`nesting-lab/index.html`](nesting-lab/index.html) bằng trình duyệt, chọn một trong 7 dataset hoặc nhập input JSON, sau đó bấm **Chạy solver**. Chọn **Pha 1 / Pha 2** để so sánh. Có thể kéo, xoay tự do đa giác bằng tay nắm, nhấn chuột phải để đổi Set ID hoặc xóa mảnh. Xuất output đang hiển thị và metrics của lần chạy gốc riêng biệt.
+
+Chọn `baseline` (mặc định), `baseline-global`, `nfp` hoặc `nfp-global` trong Lab hoặc qua `--mode`. Xem [thiết kế và kết quả so sánh](experiments/periodic-boundary/NFP.md).
 
 **CLI & benchmark** (Node.js ≥ 18, không cần npm install, chạy từ root):
 
@@ -79,7 +81,7 @@ Một hướng mở rộng là tối ưu tuần tự các bộ A, B, C trên vù
 
 - **Rectangular residual space:** lấy bounding rectangle của pha 1, tạo vùng chữ L ngoài nó (hai hình chữ nhật); nhanh nhưng bỏ sót phần lõm.
 - **Implicit free space:** kiểm tra vật cản lân cận bằng spatial index thay vì trace toàn bộ đa giác không gian trống.
-- **Bounded adaptive boundary search:** mở rộng vùng tìm kiếm theo kích thước mảnh hoặc lớp cụm, với giới hạn cứng về phạm vi và ngân sách tìm kiếm mềm; hard timeout chưa triển khai.
+- **Bounded adaptive boundary search:** mở rộng vùng tìm kiếm theo kích thước mảnh hoặc lớp cụm, với giới hạn cứng về phạm vi và ngân sách tìm kiếm. CLI và Lab giám sát Worker bằng bộ đếm thời gian.
 - **Incremental search / symmetry reduction:** chỉ xét ứng viên mới hoặc bị ảnh hưởng; tái sử dụng kết quả khi hình học lân cận và điều kiện biên thật sự tương đương.
 - **Local refinement / cluster dissolution:** điều chỉnh hoặc tháo một phần cụm, repack vùng nhỏ; giữ nghiệm tốt nhất riêng.
 - **Marginal benefit / ROI:** trong bounding rectangle cố định $R$ của pha 1, $S_0=|R|-nA$ nếu mọi mảnh nằm trong R và chỉ có n bộ đầy đủ. Sau mỗi vòng, đo $S_k$ theo diện tích hình thực nằm trong R, $\Delta S_k=S_{k-1}-S_k$, và $\Delta S_k/\Delta t_k$. So sánh với tiến độ hoàn thành bộ và diện tích các mảnh còn thiếu.
@@ -128,7 +130,7 @@ JSON là data contract chung; solver CLI và Web Worker trên Nesting Lab dùng 
 
 | Công cụ | Vai trò / trạng thái |
 |---|---|
-| **Nesting Lab v0.2** | [Prototype HTML/JS](nesting-lab/index.html): visualizer, chỉnh mảnh, validator vector, 6 dataset thực nghiệm trong dropdown, 11 fixture hồi quy riêng, tương tác kéo/xoay/chuột phải, 49 kiểm thử tự động toàn dự án đạt. Chưa đối chiếu checker chính thức. |
+| **Nesting Lab v0.2** | [Prototype HTML/JS](nesting-lab/index.html): visualizer, chỉnh mảnh, validator vector, 7 dataset trong dropdown, 11 fixture hồi quy riêng, tương tác kéo/xoay/chuột phải. Chưa đối chiếu checker chính thức. |
 | **[Jagua-rs](https://github.com/JeroenGar/jagua-rs)** | Ứng viên Geometry Engine Rust: truy vấn va chạm, biến đổi và spatial index. Cần POC với format đề, khe giữa mảnh vs mép, hình tròn, phép lật, độ chính xác f32/f64 và tái tạo đỉnh gốc bằng f64. |
 | **[Sparrow](https://github.com/JeroenGar/sparrow)** | Ứng viên baseline mạnh dựa trên overlap minimization/strip packing. Cần adapter và kiểm tra tương thích. |
 | **Official checker** | Nguồn quyết định tính hợp lệ và điểm cuối cùng. |
@@ -141,7 +143,7 @@ JSON là data contract chung; solver CLI và Web Worker trên Nesting Lab dùng 
 - [x] Prototype Nesting Lab, validator hình học và thao tác chỉnh sửa trực tiếp.
 - [x] Baseline thực nghiệm C1 + bounded adaptive boundary search, CLI JSON, Web Worker, metrics ROI và benchmark synthetic; xem [Experiment 01](experiments/periodic-boundary/README.md).
 - [x] 6 dataset synthetic mới, 11 fixture hồi quy và lưu bằng chứng 8 bộ trên trường hợp 02-concave.
-- [ ] Thử Global Residual Insertion độc lập, so sánh periodic-only / fixed L / adaptive / adaptive + global insertion.
+- [x] Đo riêng chèn toàn tấm sau sửa biên và so sánh bốn chế độ Greedy/NFP.
 - [ ] Kiểm tra ngân sách tính toán, hard timeout và độ ổn định trên dataset lớn.
 - [ ] Đọc checker chính thức; đối chiếu fixture hợp lệ/không hợp lệ.
 - [ ] Phân tích 1.000 file huấn luyện: số bộ tiềm năng, kích thước, tỉ lệ hình, số loại/đỉnh, mức độ lặp và khả năng ghép cụm.

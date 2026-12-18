@@ -1,8 +1,8 @@
 // Shared solver factory: Node CLI and a browser Web Worker use the same code.
 (function(root,factory){
-  if(typeof module==='object'&&module.exports)module.exports=factory(require('../../nesting-lab/geometry'),require('node:perf_hooks').performance);
+  if(typeof module==='object'&&module.exports)module.exports=factory(require('../../nesting-lab/geometry'),require('node:perf_hooks').performance,require('./nfp'));
   else root.NestingSolverFactory=factory;
-})(globalThis,function(G,performance){
+})(globalThis,function(G,performance,N){
 'use strict';
 const CLEARANCE = 1.00001;
 const TOL = 1e-9;
@@ -12,7 +12,7 @@ const box = s => s.box || G.bounds(s);
 function moved(s, x, y, set_id = s.set_id) {
   const [a,b,c,d] = box(s);
   return {
-    piece_id: s.piece_id, set_id,
+    piece_id: s.piece_id, angle:s.angle, set_id,
     ...(s.center ? {center: [s.center[0]+x,s.center[1]+y],radius:s.radius}
       : {vertices:s.vertices.map(([u,v])=>[u+x,v+y])}),
     box:[a+x,b+y,c+x,d+y],
@@ -22,7 +22,7 @@ function orientations(p, step) {
   if (p.radius) return [{piece_id:p.id,center:[p.radius,p.radius],radius:p.radius,box:[0,0,2*p.radius,2*p.radius]}];
   const out = [];
   for(let deg=0;deg<360;deg+=step) {
-    const s={piece_id:p.id,vertices:G.transform(p.vertices,deg*Math.PI/180,[0,0])};
+    const s={piece_id:p.id,angle:deg,vertices:G.transform(p.vertices,deg*Math.PI/180,[0,0])};
     const [x,y]=G.bounds(s);
     out.push(moved(s,-x,-y));
   }
@@ -54,11 +54,14 @@ class SpatialIndex {
       const a=this.map.get(k); a.pop(); if(!a.length)this.map.delete(k);
     }
   }
-  fits(s) {
+  fits(s,profile) {
     const seen=new Set();
     for(const k of this.keys(box(s),CLEARANCE)) for(const p of this.map.get(k)||[]) {
       if(seen.has(p))continue; seen.add(p);
-      if(separation(box(s),box(p))<CLEARANCE-TOL && G.distance(s,p)<CLEARANCE-TOL)return false;
+      if(separation(box(s),box(p))<CLEARANCE-TOL){
+        profile.collisionChecks++;
+        if(G.distance(s,p)<CLEARANCE-TOL)return false;
+      }
     }
     return true;
   }
@@ -67,29 +70,42 @@ function bboxAll(items) {
   return items.reduce((b,s)=>[Math.min(b[0],box(s)[0]),Math.min(b[1],box(s)[1]),Math.max(b[2],box(s)[2]),Math.max(b[3],box(s)[3])],[0,0,0,0]);
 }
 
-// AABB contacts + sampled vertex contacts, no expensive concavity model.
+// Greedy anchors and optional NFP candidates share scoring and validation.
 // Region is a conservative L outside a rectangular locked core.
+function allocation(options){
+  const total=options.candidates;
+  const nfp=options.mode.startsWith('nfp')?
+    Math.max(1,Math.min(total-1,Math.round(total*options.nfpFraction))):0;
+  return [total-nfp,nfp];
+}
 function placeOne(type, index, L, W, core, deadline, compact, options) {
   const items=index.items, extent=bboxAll(items);
   const anchors=items.length<=80?items:items.slice(0,16).concat(items.slice(-64));
   const [rx,ry]=core;
-  let best=null,bestScore=Infinity;
+  let best=null,bestScore=Infinity,winner=null;
+  const profile=options.profile;
   for(const shape of type.orientations) {
     if(performance.now()>=deadline)break;
     const w=shape.box[2],h=shape.box[3];
     if(w>L+TOL||h>W+TOL)continue;
-    const candidates=new Map();
+    const started=performance.now();
+    let source=profile.greedy,candidates=new Map();
     function add(x,y) {
+      source.generated++;
       if(x< -TOL||y< -TOL||x+w>L+TOL||y+h>W+TOL)return;
       x=Math.max(0,Math.min(x,L-w)); y=Math.max(0,Math.min(y,W-h));
       if(x<rx-TOL&&y<ry-TOL)return;
       const key=x.toFixed(7)+','+y.toFixed(7);
       const X=Math.max(extent[2],x+w),Y=Math.max(extent[3],y+h);
       const score=compact?X*Y+1e-6*(X+Y)+1e-9*(y*L+x):y*(L+1)+x;
-      if(score<bestScore)candidates.set(key,{x,y,score});
+      if(score<bestScore){
+        if(!candidates.has(key))source.unique++;
+        candidates.set(key,{x,y,score,key});
+      }
     }
     for(const x of [0,rx,L-w])for(const y of [0,ry,W-h])add(x,y);
     for(const p of anchors) {
+      if(performance.now()>=deadline)break;
       const [a,b,c,d]=box(p);
       for(const x of [a,c+CLEARANCE,a-w-CLEARANCE,c-w])
         for(const y of [b,d+ CLEARANCE,b-h-CLEARANCE,d-h,0,ry])add(x,y);
@@ -103,15 +119,45 @@ function placeOne(type, index, L, W, core, deadline, compact, options) {
     // Sparse lattice fallback, bounded even with very small parts.
     const dx=Math.max(w/2,L/24,0.5),dy=Math.max(h/2,W/12,0.5);
     for(let y=0;y<=W-h+TOL;y+=dy)for(let x=0;x<=L-w+TOL;x+=dx)add(x,y);
-    const sorted=[...candidates.values()].sort((a,b)=>a.score-b.score);
-    for(const {x,y,score} of sorted.slice(0,options.candidates)) {
-      if(performance.now()>=deadline)break;
-      if(score>=bestScore)break;
-      const s=moved(shape,x,y);
-      if(index.fits(s)) {best=s;bestScore=score;break;}
+    const greedy=profile.greedy,nfp=profile.nfp;
+    greedy.generationMs+=performance.now()-started;
+    const original=candidates;
+    if(options.mode.startsWith('nfp')){
+      const t=performance.now();
+      source=nfp;candidates=new Map();
+      // Leave evaluation time even when a cache miss is expensive.
+      const generationEnd=t+Math.max(0,deadline-t)*.5;
+      N.candidates(anchors,shape,L-w,W-h,core,add,options.cache,options.candidates,
+        ()=>performance.now()>=generationEnd,profile.geometry);
+      nfp.generationMs+=performance.now()-t;
     }
+    const extra=source===nfp?candidates:new Map();
+    for(const key of extra.keys())if(original.has(key))profile.shared++;
+    const queues=[original,extra].map(map=>[...map.values()].sort((a,b)=>a.score-b.score));
+    const budgets=profile.allocation,cursor=[0,0],seen=new Set();
+    // Sorted queues: after the first fit, no later entry from that source can win.
+    function evaluate(i,count){
+      const stats=i?nfp:greedy,t=performance.now(),q=queues[i];
+      while(count>0&&cursor[i]<q.length&&performance.now()<deadline){
+        const pos=q[cursor[i]++];
+        if(pos.score>=bestScore){cursor[i]=q.length;break;}
+        if(seen.has(pos.key))continue;
+        seen.add(pos.key);count--;stats.evaluated++;
+        const s=moved(shape,pos.x,pos.y);
+        if(index.fits(s,profile)){
+          stats.valid++;best=s;bestScore=pos.score;winner=stats;cursor[i]=q.length;break;
+        }
+      }
+      stats.evaluationMs+=performance.now()-t;
+      return count;
+    }
+    const left=evaluate(0,budgets[0]);
+    const spare=evaluate(1,budgets[1]+left);
+    if(spare&&cursor[0]<queues[0].length)evaluate(0,spare);
   }
+  if(winner)winner.selected++;
   return best;
+
 }
 function appendSet(types,index,id,L,W,core,deadline,compact,options) {
   const start=index.items.length;
@@ -173,19 +219,43 @@ function insideArea(s,X,Y) {
 function output(items) {
   return {placements:items.map(p=>({piece_id:p.piece_id,set_id:p.set_id,...(p.center?{center:p.center}:{vertices:p.vertices})}))};
 }
-function solve(input, userOptions={}) {
-  const errors=G.inputErrors(input); if(errors.length)throw Error(errors.join('; '));
-  const options={timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:0.5,candidates:256,maxPieces:20000,roiPatience:0,minRoi:0,...userOptions};
-  if(!Number.isFinite(options.timeMs)||options.timeMs<1||options.timeMs>120000 ||
+function prepare(input, userOptions={}) {
+  input=G.normalizeInput(input);
+  const report=G.validate(input,{placements:[]});
+  if(!report.valid)throw Error(report.errors.map(e=>e.message).join('; '));
+  const options={mode:'baseline',globalFraction:0.2,nfpFraction:0.5,timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:0.5,candidates:256,maxPieces:20000,roiPatience:0,minRoi:0,...userOptions};
+  if(!['baseline','baseline-global','nfp','nfp-global'].includes(options.mode)||
+    ![options.globalFraction,options.nfpFraction].every(f=>Number.isFinite(f)&&f>0&&f<1)||
+    !Number.isFinite(options.timeMs)||options.timeMs<1||options.timeMs>120000 ||
     !Number.isInteger(options.angleStep)||options.angleStep<1||options.angleStep>360||
     !Number.isInteger(options.maxLayers)||options.maxLayers<0||options.maxLayers>100||
     !Number.isFinite(options.maxReleaseFraction)||options.maxReleaseFraction<0||options.maxReleaseFraction>1||
-    !Number.isInteger(options.candidates)||options.candidates<1||
+    !Number.isInteger(options.candidates)||options.candidates<(options.mode.startsWith('nfp')?2:1)||
     !Number.isInteger(options.maxPieces)||options.maxPieces<40||
     !Number.isInteger(options.roiPatience)||options.roiPatience<0||
     !Number.isFinite(options.minRoi)||options.minRoi<0)throw Error('Invalid solver options');
-  const start=performance.now(),deadline=start+options.timeMs;
-  const phase1Deadline=start+options.timeMs*.4;
+  const empty={output:{placements:[]},phase1Output:{placements:[]},metrics:{
+    options,areaSet:report.areaSet,areaUpperBound:report.upperBound,
+    phase1:{sets:0,trials:0,rectangle:[0,0],S:0,timeMs:0,cell:null},
+    phase2:{iterations:[],gain:0,stopReason:'time_budget'},
+    final:{sets:0,waste:report.waste,utilization:0,valid:true,timeMs:0}}};
+  return {input,options,empty};
+}
+function solve(raw,userOptions={},publish,elapsed=0){
+  const start=performance.now()-elapsed;
+  const {input,options}=prepare(raw,userOptions);
+  const counters=()=>({generated:0,unique:0,evaluated:0,valid:0,selected:0,generationMs:0,evaluationMs:0});
+  const profile={allocation:allocation(options),greedy:counters(),nfp:counters(),shared:0,collisionChecks:0,
+    geometry:{hits:0,misses:0,computeMs:0,failures:{},fallbacks:0,evictions:0,truncated:0}};
+  Object.defineProperties(options,{
+    profile:{value:profile},
+    cache:{value:options.mode.startsWith('nfp')?N.createCache(CLEARANCE,profile.geometry,performance):null}
+  });
+  const globalEnabled=options.mode.endsWith('-global');
+  // Leave 5% for validation, serialization and the supervising thread.
+  const searchMs=options.timeMs*.95,searchEnd=start+searchMs;
+  const deadline=searchEnd-(globalEnabled?options.globalFraction*searchMs:0);
+  const phase1Deadline=Math.min(deadline,start+searchMs*.4);
   const {L,W}=input;
   const types=input.pieces.flatMap(p=>Array(p.quantity).fill({id:p.id,area:pieceArea(p),orientations:orientations(p,options.angleStep)}))
     .sort((a,b)=>b.area-a.area);
@@ -221,6 +291,23 @@ function solve(input, userOptions={}) {
   const s0=Math.max(0,X*Y-initial.reduce((s,p)=>s+insideArea(p,X,Y),0));
   let prevS=s0, stagnant=0,stopReason='max_layers';
   const iterations=[];
+  const insertion={enabled:globalEnabled,before:bestN,added:0,after:bestN,timeMs:0};
+  function snapshot(items,reason){
+    const result=output(items),report=G.validate(input,result);
+    if(!report.valid)throw Error('Internal validation failed: '+JSON.stringify(report.errors.slice(0,3)));
+    return {output:result,phase1Output:output(initial),metrics:{profile,insertion,strategy:'C1 + bounded boundary repair',options,areaSet:A,areaUpperBound:upper,
+      phase1:{sets:cells.length,trials,rectangle:[X,Y],S:s0,timeMs:phase1Ms,cell:pattern?{width:pattern.cw,height:pattern.ch,stepX:pattern.px,stepY:pattern.py,cols:pattern.cols,rows:pattern.rows}:null},
+      phase2:{iterations,gain:report.n-cells.length,stopReason:reason},
+      final:{sets:report.n,waste:report.waste,utilization:report.utilization,valid:true,timeMs:performance.now()-start}}};
+  }
+  // Never send a partial set. The supervisor retains the last completed clone.
+  let sent=0;
+  function checkpoint(items,n){
+    if(!publish||n<=sent)return;
+    publish(snapshot(items,'time_budget'));
+    sent=n;
+  }
+  checkpoint(initial,bestN);
   let cols=pattern?pattern.cols:0,rows=pattern?pattern.rows:0;
   // Each layer starts from the same phase-1 incumbent. Releasing whole cells
   // avoids partially valid set IDs. Failed repairs never overwrite incumbent.
@@ -247,6 +334,7 @@ function solve(input, userOptions={}) {
     while(n<cap&&performance.now()<layerDeadline) {
       if(!appendSet(types,index,n+1,L,W,core,layerDeadline,false,options))break;
       n++;
+      if(n>bestN){insertion.before=insertion.after=n;checkpoint(index.items,n);}
     }
     const improved=n>bestN;
     if(improved){best=index.items.slice();bestN=n;}
@@ -265,11 +353,25 @@ function solve(input, userOptions={}) {
   }
   if(bestN===cap)stopReason=cap===upper?'area_bound':'piece_cap';
   else if(performance.now()>=deadline)stopReason='time_budget';
-  const result=output(best),report=G.validate(input,result);
-  if(!report.valid)throw Error('Internal validation failed: '+JSON.stringify(report.errors.slice(0,3)));
-  return {output:result,phase1Output:output(initial),metrics:{strategy:'C1 + bounded boundary repair',options,areaSet:A,areaUpperBound:upper,
-    phase1:{sets:cells.length,trials,rectangle:[X,Y],S:s0,timeMs:phase1Ms,cell:pattern?{width:pattern.cw,height:pattern.ch,stepX:pattern.px,stepY:pattern.py,cols:pattern.cols,rows:pattern.rows}:null},
-    phase2:{iterations,gain:report.n-cells.length,stopReason},final:{sets:report.n,waste:report.waste,utilization:report.utilization,valid:report.valid,timeMs:performance.now()-start}}};
+  insertion.before=bestN;
+  if(globalEnabled && bestN<cap && performance.now()<searchEnd){
+    const t=performance.now();
+    // All retained placements are immutable obstacles, even inside the old core.
+    const index=new SpatialIndex(cellSize,best);
+    while(bestN<cap && performance.now()<searchEnd){
+      if(!appendSet(types,index,bestN+1,L,W,[0,0],searchEnd,false,options))break;
+      bestN++;
+      insertion.after=bestN;insertion.added++;insertion.timeMs=performance.now()-t;
+      checkpoint(index.items,bestN);
+    }
+    best=index.items;
+    insertion.timeMs=performance.now()-t;
+  }
+  insertion.after=bestN;
+  insertion.added=bestN-insertion.before;
+  insertion.stopReason=!globalEnabled?'disabled':bestN===cap?'cap':
+    performance.now()>=searchEnd?'time_budget':'no_complete_set';
+  return snapshot(best,stopReason);
 }
-return {solve,insideArea};
+return {solve,insideArea,prepare,allocation};
 });

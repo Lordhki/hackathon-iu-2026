@@ -3,6 +3,8 @@
 Baseline Strategy II, **không phải solver cuối cùng**. Node.js >= 18, không cần npm install.
 Dùng chung geometry engine với Nesting Lab; JSON là data contract, chưa cần server.
     
+Xem [NFP và chèn toàn tấm](NFP.md) để chạy và so sánh bốn chế độ. Các kết quả lịch sử dưới đây mô tả baseline.
+
 ## Chạy từ root repo
 
 ```bash
@@ -42,7 +44,8 @@ Xem [Algorithm references & implementation traceability](REFERENCES.md) để đ
 
 | Flag | Giá trị | Ý nghĩa |
 |---|---:|---|
-| `--time-ms` | 5000 | Ngân sách search mềm, 40% dành cho pha 1 |
+| `--mode` | baseline | baseline, baseline-global, nfp, nfp-global |
+| `--time-ms` | 5000 | Ngân sách tổng, pha 1 dùng tối đa 40% thời gian tìm kiếm |
 | `--angle-step` | 90 | Bước lấy mẫu góc tính theo độ, từ 0 đến <360 |
 | `--max-layers` | 2 | Số lần mở rộng sau layer 0 |
 | `--max-release-fraction` | 0.5 | Tối đa tỷ lệ cell pha 1 được tháo; làm tròn xuống |
@@ -53,8 +56,7 @@ Xem [Algorithm references & implementation traceability](REFERENCES.md) để đ
 Khi không có nghiệm pha 1, layer 0 có thể thử toàn tấm. Mặc định không mở
 rộng quá 50% số cell; `--max-layers 0` chỉ thử vùng dư cố định. Có chặn
 20.000 mảnh trong API để tránh dữ liệu cực nhỏ làm tràn bộ nhớ. Không phải
-cận toán học. Ngân sách mềm không bao gồm giới hạn cưỡng chế của hệ điều hành;
-một phép collision hoặc revalidation lớn có thể chạy quá deadline.
+cận toán học. API đồng bộ kiểm tra giờ giữa các bước. CLI và Lab có thêm bộ giám sát Worker.
 
 ## ROI / residual space
 
@@ -89,7 +91,7 @@ Bộ 6 dataset mới hiện nằm trong `nesting-lab/datasets/`. Benchmark mặc
 ## Giới hạn / nghiên cứu sau
 
 - Cell C1 chữ nhật, không interlock giữa cell; chưa C2/C3/lattice nghiêng.
-- Không NFP, không matching lồi-lõm chuyên sâu, không search góc liên tục.
+- Riêng baseline không dùng NFP, không matching lồi-lõm chuyên sâu, không search góc liên tục.
 - Đặt từng bộ bằng greedy; không tìm kiếm toàn cục khi một bộ không đặt hết.
 - Giới hạn vùng theo AABB, bỏ sót hình gài vào các lõm ở lõi bị khóa.
 - Thử lại từ pha 1, chưa incremental caching hoặc LNS nâng cao.
@@ -136,6 +138,4 @@ cho phép existing candidate search đặt thêm mảnh trên toàn tấm
 (L quay 180°); một lượt đo tăng thêm khoảng 24,8 ms. Đây là kết quả
 single-fixture, không phải benchmark thống kê.
 
-**Hướng thử tiếp theo:** global residual insertion (khóa các mảnh nhưng
-cho phép đặt vào mọi vùng trống), trước/sau bounded boundary repair.
-So sánh với baseline ở cùng ngân sách, chưa bật mặc định trong solver.
+Đã tích hợp phép chèn sau sửa biên trong hai chế độ có hậu tố `-global`.

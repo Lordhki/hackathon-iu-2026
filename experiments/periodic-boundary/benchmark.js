@@ -4,7 +4,9 @@ const {solve}=require('./solver');
 const root=process.argv[2]||path.join(__dirname,'../../nesting-lab/datasets');
 const timeMs=Number(process.argv[3]||5000);
 if(!Number.isFinite(timeMs)||timeMs<1||timeMs>120000)throw Error('Invalid budget in ms');
-const files=fs.readdirSync(root).filter(f=>f.endsWith('.input.json')).sort();
+const files=fs.existsSync(path.join(root,'manifest.json'))
+  ? JSON.parse(fs.readFileSync(path.join(root,'manifest.json'))).map(m=>m.file||m.id+'.input.json')
+  : fs.readdirSync(root).filter(f=>f.endsWith('.input.json')).sort();
 if(!files.length)throw Error('No *.input.json files found');
 const cases=files.map(file=>{
   const input=JSON.parse(fs.readFileSync(path.join(root,file),'utf8'));

@@ -13,6 +13,13 @@
 <aside class="panel"><h2>Dataset</h2><div class="stack"><label for="fixture">Mẫu kiểm thử</label><select id="fixture"></select><div class="muted" id="description"></div><button id="loadFixture">Nạp lại mẫu</button><button id="importInput">Nhập input JSON</button><button id="importOutput">Nhập output JSON</button><button id="exportInput">Xuất input JSON</button><input hidden type="file" accept=".json,application/json" id="inputFile"><input hidden type="file" accept=".json,application/json" id="outputFile"><div class="toast" role="status" id="message"></div></div><div class="sep"></div>
 <h2>Solver · Strategy II</h2>
 <div class="stack">
+  <label for="solverMode">Chế độ solver</label>
+  <select id="solverMode">
+    <option value="baseline" selected>baseline</option>
+    <option value="baseline-global">baseline-global</option>
+    <option value="nfp">nfp</option>
+    <option value="nfp-global">nfp-global</option>
+  </select>
   <div class="grid2">
     <label for="solverTime">Ngân sách (giây)<input id="solverTime" type="number" min="0.001" max="120" step="any" value="5"></label>
     <label for="solverAngle">Bước xoay (°)<input id="solverAngle" type="number" min="1" max="360" step="1" value="90"></label>
@@ -47,4 +54,4 @@
   </form>
   <button id="contextDelete" class="danger" type="button">Xóa mảnh</button>
 </div>
-<script src="geometry.js"></script><script src="../experiments/periodic-boundary/solver.js"></script><script src="solver-worker.js"></script><script src="fixtures.js"></script><script src="app.js"></script></body></html>
+<script src="geometry.js"></script><script src="../experiments/periodic-boundary/vendor/clipper.js"></script><script src="../experiments/periodic-boundary/nfp.js"></script><script src="../experiments/periodic-boundary/solver.js"></script><script src="solver-worker.js"></script><script src="fixtures.js"></script><script src="app.js"></script></body></html>

@@ -222,7 +222,7 @@ function download(name,data){const blob=new Blob([JSON.stringify(data,null,2)+'\
 $('exportOutput').onclick=()=>download('placements.json',output);$('exportInput').onclick=()=>download('input.json',input);$('exportReport').onclick=()=>{const {fitted,...rest}=report;download('validation-report.json',rest)};
 function file(id,handler){$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{handler(JSON.parse(await f.text()));notify('Đã nạp '+f.name)}catch(err){notify('Không nạp được: '+err.message)}}}
 $('importInput').onclick=()=>$('inputFile').click();$('importOutput').onclick=()=>$('outputFile').click();
-file('inputFile',data=>{const err=G.inputErrors(data);if(err.length)throw Error(err.join(' '));resetSolver();drag=null;input=data;output={placements:[]};selected=-1;$('description').textContent='Input tùy chỉnh';updateTypes();fitView();refresh()});
+file('inputFile',data=>{data=G.normalizeInput(data);const err=G.inputErrors(data);if(err.length)throw Error(err.join(' '));resetSolver();drag=null;input=data;output={placements:[]};selected=-1;$('description').textContent='Input tùy chỉnh';updateTypes();fitView();refresh()});
 file('outputFile',data=>{if(!data||!Array.isArray(data.placements))throw Error('Output cần mảng placements.');markManual();drag=null;output=data;selected=-1;refresh()});
 // Solver is intentionally separate from the editable canvas. Snapshots are
 // never mutated by manual edits and late/cancelled worker replies are ignored.
@@ -233,10 +233,10 @@ function solverStatus(message,running=false){
 function setSolverRunning(running){
   $('runSolver').disabled=running;
   $('cancelSolver').disabled=!running;
-  for(const id of ['solverTime','solverAngle','solverLayers','solverRelease','showPhase1','showFinal'])$(id).disabled=running;
+  for(const id of ['solverMode','solverTime','solverAngle','solverLayers','solverRelease','showPhase1','showFinal'])$(id).disabled=running;
 }
 function finishJob(){
-  if(solverJob){solverJob.close();clearInterval(solverJob.timer);solverJob=null;}
+  if(solverJob){solverJob.cancel?.();solverJob.close();clearInterval(solverJob.timer);solverJob=null;}
   setSolverRunning(false);
 }
 function resetSolver(){
@@ -264,8 +264,8 @@ function renderSolverResult(result){
   solverResult=result;
   const m=result.metrics,p=m.phase1,f=m.final;
   $('solverResults').hidden=false;$('solverDetails').hidden=false;
-  $('solverSummary').textContent='Pha 1: '+p.sets+' bộ · Pha 2: '+f.sets+' bộ · +'+m.phase2.gain+' bộ · '+fmt(f.timeMs)+' ms';
-  const reasons={max_layers:'Đã thử hết số lớp',release_cap:'Đạt giới hạn mở khóa',area_bound:'Đạt cận trên diện tích',piece_cap:'Đạt giới hạn số mảnh',time_budget:'Hết ngân sách tìm kiếm',full_region:'Đã thử toàn vùng',experimental_roi:'Dừng theo ROI thử nghiệm'};
+  $('solverSummary').textContent='Pha 1: '+p.sets+' bộ · Pha 2: '+f.sets+' bộ · +'+m.phase2.gain+' bộ · '+fmt(m.wallMs??f.timeMs)+' ms'+(m.insertion?.enabled?' · Toàn tấm +'+m.insertion.added:'');
+  const reasons={watchdog:'Đã hết giờ, dùng nghiệm đã kiểm tra gần nhất',max_layers:'Đã thử hết số lớp',release_cap:'Đạt giới hạn mở khóa',area_bound:'Đạt cận trên diện tích',piece_cap:'Đạt giới hạn số mảnh',time_budget:'Hết ngân sách tìm kiếm',full_region:'Đã thử toàn vùng',experimental_roi:'Dừng theo ROI thử nghiệm'};
   $('solverIterationSummary').textContent='S ban đầu: '+fmt(p.S)+' mm² · '+(reasons[m.phase2.stopReason]||m.phase2.stopReason)+' · Metrics của lần chạy gốc';
   $('solverIterations').replaceChildren(...m.phase2.iterations.map(it=>{
     const row=document.createElement('tr');
@@ -286,20 +286,19 @@ $('runSolver').onclick=()=>{
   }
   const errors=G.inputErrors(input);if(errors.length){solverStatus(errors.join(' '));return;}
   try {
-    const job=NestingWorker.createWorker();solverJob=job;
     const start=performance.now();
+    const options={mode:$('solverMode').value||'baseline',timeMs:seconds*1000,angleStep,maxLayers,maxReleaseFraction:release/100};
+    const prepared=NestingWorker.prepare(input,options);
+    const job=NestingWorker.createWorker();solverJob=job;
     setSolverRunning(true);solverStatus('Đang chạy solver…',true);
     job.timer=setInterval(()=>solverStatus('Đang chạy solver… '+fmt((performance.now()-start)/1000)+' giây',true),250);
-    job.worker.onmessage=({data})=>{
+    job.cancel=NestingWorker.supervise(job.worker,prepared,start,data=>{
       if(solverJob!==job)return;
       finishJob();
       if(!data?.ok){solverStatus('Solver lỗi: '+(data?.error||'Không nhận được kết quả.'));return;}
       try{renderSolverResult(data.result);solverStatus('Hoàn tất · '+data.result.metrics.final.sets+' bộ hợp lệ theo validator.');}
       catch(error){solverStatus('Không hiển thị được kết quả: '+error.message);}
-    };
-    job.worker.onerror=e=>{if(solverJob!==job)return;finishJob();solverStatus('Worker lỗi: '+(e.message||'Trình duyệt không cho phép chạy worker.'));};
-    job.worker.onmessageerror=()=>{if(solverJob!==job)return;finishJob();solverStatus('Không đọc được kết quả worker.');};
-    job.worker.postMessage({input,options:{timeMs:seconds*1000,angleStep,maxLayers,maxReleaseFraction:release/100}});
+    });
   }catch(error){finishJob();solverStatus('Không chạy được solver: '+error.message);}
 };
 $('cancelSolver').onclick=()=>{finishJob();solverStatus('Đã dừng solver; giữ bố cục trước khi chạy.');};

@@ -20,6 +20,8 @@ not optimal targets**. The area upper bound is not a feasible packing count.
 A smaller angular step need not improve a greedy heuristic. Keep this set
 fixed when comparing future strategy changes; add unseen inputs for validation.
 
+The dropdown also includes the supplied IU Test 1 file, `07-IU-test01.json` (four types, five pieces per set). Its manifest entry overrides the default `<id>.input.json` filename with `file`. Keep the input IDs unchanged when exporting. Files 05 and 06 are the holdout subset for the [four-mode comparison](../../experiments/periodic-boundary/NFP.md).
+
 From repo root:
 
 ```bash
