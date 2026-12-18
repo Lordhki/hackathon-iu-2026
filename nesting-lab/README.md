@@ -9,7 +9,7 @@ npm install hay Internet. Giữ nguyên cấu trúc repo vì trang dùng chung s
 trong `experiments/periodic-boundary/`. Bản HTML độc lập v0.1 trước đó không
 có solver mới. Dữ liệu được xử lý trong trình duyệt, không được gửi đi.
 
-1. Chọn fixture hoặc **Nhập input JSON** (chỉ input là đủ).
+1. Chọn một trong [6 dataset thử nghiệm](datasets/README.md) hoặc **Nhập input JSON** (chỉ input là đủ). Mẫu mới bắt đầu với bố cục rỗng.
 2. Đặt ngân sách tìm kiếm, bước xoay, số lớp mở rộng và tỷ lệ mở khóa (mặc định
    5 giây, 90°, 2 lớp, 50%).
 3. Bấm **Chạy solver**. Web Worker chạy chính solver của CLI ở background.
@@ -24,8 +24,9 @@ Nếu trình duyệt chặn Blob Worker khi mở file cục bộ, chạy tùy ch
 `python3 -m http.server 8000` từ root repo rồi mở
 `http://localhost:8000/nesting-lab/`. Không cần API backend.
 
-- Chọn một fixture từ danh sách.
-- Nạp input JSON rồi output JSON tùy chọn. Nạp input sẽ đặt lại output rỗng.
+## Tương tác trên canvas
+
+- Nạp output JSON tùy chọn sau khi nhập đúng input; đổi input sẽ xóa bố cục hiện tại.
 - Bấm chọn mảnh và kéo trực tiếp để di chuyển. Với đa giác, kéo tay nắm ↻
   để xoay quanh trung bình các đỉnh; hình tròn không cần xoay. Không còn
   panel chỉnh tọa độ/góc bằng số. Di chuyển và xoay không tự ép mảnh vào
@@ -76,7 +77,7 @@ CLI exit code: 0 hợp lệ, 1 vi phạm ràng buộc, 2 lỗi đọc/JSON/cách
 
 ## Phạm vi và giới hạn
 
-Đây là validator độc lập thực hiện theo mô tả đề, KHÔNG phải checker chính thức
+Đây là validator kiểm tra lại bố cục theo mô tả đề, dùng chung primitive hình học với solver, KHÔNG phải checker chính thức
 của ban tổ chức. Chưa đối chiếu kết quả với checker chính thức. Số thực IEEE 754
 double được dùng; không phải thư viện robust/exact arithmetic. Các trường
 hợp suy biến, cực lớn hoặc sát ngưỡng cần đối chiếu thêm. Độ chính xác tối đa
@@ -115,7 +116,6 @@ thư mục này để đồng bộ giao diện offline.
 - Một bộ lỗi, một bộ hợp lệ.
 - Va chạm giữa hai bộ.
 
-25 test geometry/fixture, 11 test solver, 3 test worker protocol và 10 test wiring UI
-đã pass. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
+49 kiểm thử tự động đã pass: 25 geometry/fixture, 11 solver, 3 worker protocol và 10 wiring UI. Kiểm thử worker dùng Node worker_threads; kiểm thử UI dùng DOM stub.
 Chưa kiểm tra trực tiếp trên Chromium/Brave vì không có browser binary hoạt động
 trong môi trường xây dựng.

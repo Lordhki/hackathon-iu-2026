@@ -16,7 +16,7 @@ node experiments/periodic-boundary/benchmark.js
 ```
 
 Ngoài CLI, mở `nesting-lab/index.html` bằng trình duyệt, nhập input JSON,
-bấm **Chạy solver**, rồi chọn **Pha 1** hoặc **Pha 2**. Giao diện chạy cùng
+hoặc chọn dataset trong dropdown, bấm **Chạy solver**, rồi chọn **Pha 1** hoặc **Pha 2**. Giao diện chạy cùng
 mã solver trong Web Worker, không cần server hoặc nhập output thủ công. Vẫn
 có thể nạp `periodic.json` và `result.json` từ CLI để so sánh. Metrics
 được xuất riêng khỏi JSON chấm điểm. Benchmark chấp nhận thư mục có các file `*.input.json` và ngân sách
@@ -77,12 +77,12 @@ Kết quả đại diện, ngân sách 5 giây, mặc định:
 | 02-concave | 16 | 5 | 5 | 7 |
 | 08-circles | 15 | 9 | 9 | 9 |
 
-11 solver tests + 24 geometry tests pass. Fixture lõm chứng minh có instance
+Kết quả ban đầu trên nhóm fixture hồi quy. Fixture lõm chứng minh có instance
 mà mở vùng biên có ích; không chứng minh cải thiện chung trên dataset thực.
 Số đo runtime từ synthetic fixture nhỏ không đại diện cho giới hạn 120 giây.
 
 Bộ 6 dataset mới hiện nằm trong `nesting-lab/datasets/`. Benchmark mặc định
-đọc thư mục này; dữ liệu hồi quy cũ được giữ trong `nesting-lab/test-fixtures.js`.
+đọc thư mục này; dữ liệu hồi quy cũ được giữ trong `nesting-lab/test-fixtures.js`. Xem [bảng benchmark 90° và 15°](../../nesting-lab/datasets/README.md). Toàn bộ 49 kiểm thử hiện tại đã pass (25 geometry/fixture, 11 solver, 3 worker, 10 UI wiring).
 
 ## Giới hạn / nghiên cứu sau
 

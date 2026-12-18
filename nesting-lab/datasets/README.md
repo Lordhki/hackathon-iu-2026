@@ -2,7 +2,7 @@
 
 Six deterministic input JSON files, each 6000 × 1500 mm. These are synthetic
 shapes, not official contest datasets or real garment CAD. Use Nesting Lab →
-Nhập input JSON → Chạy solver, or run the CLI. No output JSON required.
+choose a dataset from the dropdown → Chạy solver, or run the CLI. No output JSON required.
 All inputs and solutions below pass the local validator.
 
 | Input | Pieces/set | Purpose | Area upper bound | Phase 1 → final (90°) | Phase 1 → final (15°) |
@@ -24,6 +24,12 @@ From repo root:
 
 ```bash
 node experiments/periodic-boundary/benchmark.js nesting-lab/datasets 5000
+```
+
+To add or edit a dataset, change the input JSON and manifest, then regenerate the offline dropdown from repository root:
+
+```bash
+python3 nesting-lab/make_fixtures.py
 ```
 
 Recommended manual analysis: compare phase 1 and phase 2, identify usable
