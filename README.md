@@ -1,6 +1,6 @@
 # IT Hackathon IU 2026 — Irregular Packing
 
-Nghiên cứu thuật toán xếp các mảnh rập bất quy tắc lên một tấm vải nhằm tối đa hóa số **bộ sản phẩm hoàn chỉnh** trong giới hạn thời gian. Repo hiện ở giai đoạn nghiên cứu và thiết kế thực nghiệm; chưa chốt solver, ngôn ngữ hay chiến lược tối ưu cuối cùng.
+Nghiên cứu thuật toán xếp các mảnh rập bất quy tắc lên một tấm vải nhằm tối đa hóa số **bộ sản phẩm hoàn chỉnh** trong giới hạn thời gian. Repo hiện có baseline thực nghiệm Strategy II: [Periodic Packing + Adaptive Boundary Search](experiments/periodic-boundary/README.md). Chưa chốt solver, ngôn ngữ hay chiến lược tối ưu cuối cùng.
 
 ## 1. Problem definition
 
@@ -93,7 +93,7 @@ JSON là data contract chung; chưa cần HTTP API/server. Solver có thể ch�
 
 | Công cụ | Vai trò / trạng thái |
 |---|---|
-| **Nesting Lab v0.1** | Prototype HTML/JS độc lập đã tạo ngoài repo: visualizer, chỉnh mảnh, validator vector, 11 cặp fixture, 24 test geometry đạt. Chưa đối chiếu checker chính thức; chưa nhập mã nguồn vào repo. |
+| **Nesting Lab v0.1** | [Prototype HTML/JS](nesting-lab/index.html): visualizer, chỉnh mảnh, validator vector, 11 cặp fixture, 24 test geometry đạt. Đã nhập vào repo; chưa đối chiếu checker chính thức. |
 | **[Jagua-rs](https://github.com/JeroenGar/jagua-rs)** | Ứng viên Geometry Engine Rust: truy vấn va chạm, biến đổi và spatial index. Cần POC với format đề, khe giữa mảnh vs mép, hình tròn, phép lật, độ chính xác f32/f64 và tái tạo đỉnh gốc bằng f64. |
 | **[Sparrow](https://github.com/JeroenGar/sparrow)** | Ứng viên baseline mạnh dựa trên overlap minimization/strip packing. Cần adapter và kiểm tra tương thích. |
 | **Official checker** | Nguồn quyết định tính hợp lệ và điểm cuối cùng. |
@@ -102,8 +102,10 @@ JSON là data contract chung; chưa cần HTTP API/server. Solver có thể ch�
 
 ## 6. Research roadmap
 
+- [x] Baseline thực nghiệm C1 + bounded adaptive boundary search, CLI JSON, metrics ROI và benchmark synthetic; xem [Experiment 01](experiments/periodic-boundary/README.md).
+
 - [x] Tổng quát hóa bài toán và ghi nhận các hướng nghiên cứu.
-- [x] Prototype công cụ trực quan hóa và kiểm thử hình học (ngoài repo).
+- [x] Prototype công cụ trực quan hóa và kiểm thử hình học.
 - [ ] Đọc checker chính thức; đối chiếu fixture hợp lệ/không hợp lệ.
 - [ ] Phân tích 1.000 file huấn luyện: số bộ tiềm năng, kích thước, tỉ lệ hình, số loại/đỉnh, mức độ lặp và khả năng ghép cụm.
 - [ ] POC Jagua-rs / Sparrow và adapter JSON; xác minh độ chính xác và điều kiện sử dụng.

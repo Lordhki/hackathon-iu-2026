@@ -1,0 +1,91 @@
+# Experiment 01 — C1 Periodic Packing + Adaptive Boundary Search
+
+Baseline Strategy II, **không phải solver cuối cùng**. Node.js >= 18, không cần npm install.
+Dùng chung geometry engine với Nesting Lab; JSON là data contract, chưa cần server.
+    
+## Chạy từ root repo
+
+```bash
+node experiments/periodic-boundary/run.js \
+  nesting-lab/datasets/02-concave.input.json result.json \
+  --phase1 periodic.json --metrics metrics.json
+node nesting-lab/check.js nesting-lab/datasets/02-concave.input.json result.json
+node experiments/periodic-boundary/test.js
+node nesting-lab/test.js
+node experiments/periodic-boundary/benchmark.js
+```
+
+Mở `nesting-lab/index.html` bằng trình duyệt, nhập đúng input, sau đó nhập
+`periodic.json` hoặc `result.json` để so sánh. Metrics được xuất riêng khỏi JSON
+chấm điểm. Benchmark chấp nhận thư mục có các file `*.input.json` và ngân sách
+tính toán (ms) làm hai đối số tùy chọn.
+
+## Thuật toán
+
+1. Tính cận trên diện tích (A). Tiền xử lý các hướng xoay rời rạc và sắp xếp
+   mảnh theo diện tích giảm dần.
+2. Pha 1 (C1): thử một số chiều dài cho cell chứa đúng một bộ. Greedy theo
+   AABB/vertex contact + sparse grid, dùng kiểm tra khoảng cách hình thực;
+   chọn cell cho nhiều bộ nhất khi lặp theo lưới chữ nhật. Lưu riêng bố cục pha 1.
+3. Pha 2 (B): thử vùng chữ L ngoài hình chữ nhật bao pha 1 (layer 0).
+   Mở rộng bằng tháo các cell bên phải và/hoặc trên, nhưng giữ lõi cố định.
+   Mỗi layer bắt đầu từ bố cục pha 1, repack các mảnh theo từng bộ hoàn chỉnh;
+   cả lần thử có thể thất bại, nhưng nghiệm tốt nhất luôn được giữ riêng.
+   Chỉ dùng AABB để giới hạn miền tìm kiếm, collision dùng đa giác/hình tròn thực.
+4. Ghi metrics và kiểm tra lại toàn bộ nghiệm. Không xuất bộ thiếu.
+
+## Tham số (mặc định)
+
+| Flag | Giá trị | Ý nghĩa |
+|---|---:|---|
+| `--time-ms` | 5000 | Ngân sách search mềm, 40% dành cho pha 1 |
+| `--angle-step` | 90 | Bước lấy mẫu góc tính theo độ, từ 0 đến <360 |
+| `--max-layers` | 2 | Số lần mở rộng sau layer 0 |
+| `--max-release-fraction` | 0.5 | Tối đa tỷ lệ cell pha 1 được tháo; làm tròn xuống |
+| `--candidates` | 256 | Số ứng viên vị trí tối đa thử mỗi hướng |
+| `--roi-patience` | 0 | Tắt dừng ROI; >0 bật experimental stopping |
+| `--min-roi` | 0 | Ngưỡng ROI (mm²/ms) khi không tăng incumbent |
+
+Khi không có nghiệm pha 1, layer 0 có thể thử toàn tấm. Mặc định không mở
+rộng quá 50% số cell; `--max-layers 0` chỉ thử vùng dư cố định. Có chặn
+20.000 mảnh trong API để tránh dữ liệu cực nhỏ làm tràn bộ nhớ. Không phải
+cận toán học. Ngân sách mềm không bao gồm giới hạn cưỡng chế của hệ điều hành;
+một phép collision hoặc revalidation lớn có thể chạy quá deadline.
+
+## ROI / residual space
+
+R là hình chữ nhật cố định bao pha 1, không thay đổi khi mở rộng.
+S = diện tích R trừ diện tích các mảnh thực giao với R. Polygon dùng clipping,
+circle dùng tích phân đoạn tròn; không xấp xỉ tròn thành đa giác.
+Mỗi layer log vùng lõi, số bộ bị tháo, số bộ thử được, incumbent, S,
+deltaS = S trước - S hiện tại và ROI = deltaS / thời gian layer (mm²/ms).
+S đo trên kết quả **lần thử**, có thể tăng do repack thất bại; incumbentS đo
+riêng trên nghiệm tốt nhất. Các vòng restart từ pha 1, không phải quỹ đạo
+dịch chuyển liên tục. ROI mặc định chỉ được quan sát; thử ngưỡng dừng riêng.
+    
+## Kiểm chứng ban đầu
+
+Node 24, fixtures tổng hợp (11 file input nhưng **chỉ 3 hình học khác nhau**,
+các fixture còn lại dùng để kiểm chứng lỗi output của visualizer).
+Kết quả đại diện, ngân sách 5 giây, mặc định:
+
+| Input | Area upper bound | C1 | C1 + fixed L | C1 + adaptive |
+|---|---:|---:|---:|---:|
+| 01-rectangles | 7 | 4 | 5 | 5 |
+| 02-concave | 16 | 5 | 5 | 7 |
+| 08-circles | 15 | 9 | 9 | 9 |
+
+11 solver tests + 24 geometry tests pass. Fixture lõm chứng minh có instance
+mà mở vùng biên có ích; không chứng minh cải thiện chung trên dataset thực.
+Số đo runtime từ synthetic fixture nhỏ không đại diện cho giới hạn 120 giây.
+
+## Giới hạn / nghiên cứu sau
+
+- Cell C1 chữ nhật, không interlock giữa cell; chưa C2/C3/lattice nghiêng.
+- Không NFP, không matching lồi-lõm chuyên sâu, không search góc liên tục.
+- Đặt từng bộ bằng greedy; không tìm kiếm toàn cục khi một bộ không đặt hết.
+- Giới hạn vùng theo AABB, bỏ sót hình gài vào các lõm ở lõi bị khóa.
+- Thử lại từ pha 1, chưa incremental caching hoặc LNS nâng cao.
+- Solver và validator dùng chung geometry.js (kiểm tra riêng bố cục nhưng
+  không độc lập về primitive); chưa đối chiếu checker chính thức.
+- Không chốt JS cho phiên bản cuối; Jagua/Sparrow vẫn là hướng POC riêng.
