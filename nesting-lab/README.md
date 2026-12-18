@@ -1,6 +1,6 @@
 # Nesting Lab — IT Hackathon 2026
 
-Bản thử nghiệm 0.2: visualizer, validator và giao diện chạy baseline Strategy II.
+Bản thử nghiệm 0.2: visualizer, validator và giao diện chạy baseline Two-phase Hierarchical Packing.
 
 ## Chạy offline
 
@@ -101,7 +101,7 @@ không thể gắn vào bộ cụ thể và làm toàn output invalid.
 
 Trình hiển thị vẽ bản sao khớp chính xác khi có thể, nếu không dùng tọa độ
 đã nộp để quan sát lỗi. Tọa độ xoay quanh trung bình đỉnh, hợp lệ theo đề.
-Solver tự động là baseline C1 + bounded boundary repair. Ngân sách search
+Solver tự động là baseline Single-set Periodic Packing + Bounded Adaptive Boundary Repair. Ngân sách search
 là mềm, không bảo đảm hard timeout 120 giây; người dùng có thể dừng Worker.
 
 ## Fixture
