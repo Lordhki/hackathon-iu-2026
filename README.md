@@ -1,6 +1,6 @@
 # IT Hackathon IU 2026 — Irregular Packing
 
-Nghiên cứu thuật toán xếp các mảnh rập bất quy tắc lên một tấm vải nhằm tối đa hóa số **bộ sản phẩm hoàn chỉnh** trong giới hạn thời gian. Repo hiện có baseline thực nghiệm Strategy II: [Periodic Packing + Adaptive Boundary Search](experiments/periodic-boundary/README.md). Chưa chốt solver, ngôn ngữ hay chiến lược tối ưu cuối cùng.
+Nghiên cứu thuật toán xếp các mảnh rập bất quy tắc lên một tấm vải nhằm tối đa hóa số **bộ sản phẩm hoàn chỉnh** trong giới hạn thời gian. Repo hiện có baseline thực nghiệm Two-phase Hierarchical Packing: [Periodic Packing + Adaptive Boundary Search](experiments/periodic-boundary/README.md). Chưa chốt solver, ngôn ngữ hay chiến lược tối ưu cuối cùng.
 
 ## Quick start
 
@@ -45,32 +45,35 @@ Một hướng mở rộng là tối ưu tuần tự các bộ A, B, C trên vù
 
 | Hướng | Ý tưởng | Giả thuyết / giới hạn |
 |---|---|---|
-| **A — Strip Packing / Target Estimation** | Ước lượng số bộ mục tiêu; với mỗi $n$, tìm chiều dài tối thiểu $f(n)$ ở chiều rộng cố định. | Tận dụng solver strip packing, cận trên và warm start. Heuristic thất bại không chứng minh bất khả thi. |
-| **B — Individual Piece Packing** | Tối ưu các mảnh độc lập, không ràng buộc chúng theo vị trí của bộ; ghép bộ khi xuất kết quả. | Linh hoạt, tận dụng phần lõm và khe hở; phải ưu tiên đúng loại mảnh còn thiếu, không chỉ tối đa số mảnh. |
-| **C — Periodic Packing** | Tạo cụm hình bổ trợ nhau rồi lặp lại, khai thác sự lặp của các loại mảnh trong dữ liệu. | Có thể giảm chi phí tìm kiếm nếu nhiều bản sao vừa tấm vải; mật độ cụm cao chưa chắc cho bố cục hữu hạn tốt. |
+| **Strip Packing / Target Estimation** | Ước lượng số bộ mục tiêu; với mỗi $n$, tìm chiều dài tối thiểu $f(n)$ ở chiều rộng cố định. | Tận dụng solver strip packing, cận trên và warm start. Heuristic thất bại không chứng minh bất khả thi. |
+| **Individual Piece Packing** | Tối ưu các mảnh độc lập, không ràng buộc chúng theo vị trí của bộ; ghép bộ khi xuất kết quả. | Linh hoạt, tận dụng phần lõm và khe hở; phải ưu tiên đúng loại mảnh còn thiếu, không chỉ tối đa số mảnh. |
+| **Periodic Packing** | Tạo cụm hình bổ trợ nhau rồi lặp lại, khai thác sự lặp của các loại mảnh trong dữ liệu. | Có thể giảm chi phí tìm kiếm nếu nhiều bản sao vừa tấm vải; mật độ cụm cao chưa chắc cho bố cục hữu hạn tốt. |
 
-**A:** cận trên đơn giản $\lfloor LW/A\rfloor$; mục tiêu là giá trị $n$ lớn nhất với $f(n)\le L$. Nghiên cứu thêm cận hình học, nén bố cục, tìm kiếm mục tiêu tăng dần.
+**Target Estimation:** cận trên đơn giản $\lfloor LW/A\rfloor$; mục tiêu là giá trị $n$ lớn nhất với $f(n)\le L$. Nghiên cứu thêm cận hình học, nén bố cục, tìm kiếm mục tiêu tăng dần.
 
-**B:** nếu loại $i$ cần $q_i$ mảnh/bộ và đã đặt $c_i$ mảnh, số bộ hoàn chỉnh là $\min_i\lfloor c_i/q_i\rfloor$. Với mục tiêu $n_t$, thiếu $d_i=\max(0,n_tq_i-c_i)$ mảnh loại $i$. Chỉ xuất các bộ hoàn chỉnh, bỏ mảnh dư.
+**Individual Piece Packing:** nếu loại $i$ cần $q_i$ mảnh/bộ và đã đặt $c_i$ mảnh, số bộ hoàn chỉnh là $\min_i\lfloor c_i/q_i\rfloor$. Với mục tiêu $n_t$, thiếu $d_i=\max(0,n_tq_i-c_i)$ mảnh loại $i$. Chỉ xuất các bộ hoàn chỉnh, bỏ mảnh dư.
 
-**C — Pattern generation:**
-- C1: một bộ hoàn chỉnh làm một cụm.
-- C2: nhiều bộ tạo thành một cụm để tăng cơ hội ghép hình bổ trợ.
-- C3: nhiều loại cụm, có thể chứa các mảnh của những loại khác nhau mà không cần đủ một bộ.
+**Periodic Pattern Generation:**
+
+Các tên dưới đây mô tả vai trò của từng phương pháp trong nghiên cứu này; không phải hệ thống phân loại chuẩn hóa của ngành.
+
+- **Single-set Periodic Packing:** một bộ hoàn chỉnh làm một cụm.
+- **Multi-set Periodic Packing:** nhiều bộ tạo thành một cụm để tăng cơ hội ghép hình bổ trợ.
+- **Multi-pattern Packing:** nhiều loại cụm, có thể chứa các mảnh của những loại khác nhau mà không cần đủ một bộ.
 - Nghiên cứu pairwise/multi-piece clustering, lựa chọn góc xoay, lattice packing, interlocking/tessellation và khả năng lặp thực tế (kiểm tra cả va chạm giữa cụm).
 
 ## 3. Candidate strategies
 
-### Strategy I — Multi-pattern Packing (A + C3 + B)
+### Multi-pattern Packing
 
 1. Xác định số bộ mục tiêu.
 2. Tạo nhiều mẫu cụm có khả năng bổ trợ.
 3. Tối ưu số lượng, vị trí, góc xoay và cách phối hợp các cụm để đáp ứng nhu cầu từng loại mảnh.
 4. Ghép và kiểm tra bộ hoàn chỉnh.
 
-**Trade-off:** linh hoạt hơn cụm cố định, chủ yếu một pha tối ưu tổng thể; không gian tìm kiếm và chi phí tạo/tổ hợp mẫu có thể lớn. Cần kiểm chứng riêng, không mặc định tốt hơn Strategy II.
+**Trade-off:** linh hoạt hơn cụm cố định, chủ yếu một pha tối ưu tổng thể; không gian tìm kiếm và chi phí tạo/tổ hợp mẫu có thể lớn. Cần kiểm chứng riêng, không mặc định tốt hơn Two-phase Hierarchical Packing.
 
-### Strategy II — Two-phase Hierarchical Packing (A + C1/C2 + B)
+### Two-phase Hierarchical Packing
 
 1. **Phase 1:** tạo một/vài cấu hình tuần hoàn, bố trí nhanh và lưu nghiệm hợp lệ tốt nhất.
 2. **Phase 2:** bổ sung các mảnh còn thiếu vào khoảng trống, điều chỉnh vùng lân cận hoặc tách cụm nếu cần.
@@ -79,7 +82,7 @@ Một hướng mở rộng là tối ưu tuần tự các bộ A, B, C trên vù
 
 #### Optional refinements for Phase 2
 
-Hai phương án nghiên cứu tiếp theo đã ghi chi tiết trong [Phase 2 alternatives](docs/PHASE2_AND_SEMICONDUCTOR.md#1-hai-phương-án-pha-2): **A — independent X–Y adaptive L-region** (ROI diện tích, patience, bounded search), **B — selective boundary imprint** (trace theo độ hữu ích, giữ geometry gốc). Benchmark độc lập với baseline và global insertion trước khi kết hợp.
+Hai phương án nghiên cứu tiếp theo đã ghi chi tiết trong [Phase 2 alternatives](docs/PHASE2_AND_SEMICONDUCTOR.md#1-hai-phương-án-pha-2): **Independent X–Y Adaptive L-region Search** (ROI diện tích, patience, bounded search), **Selective Boundary Imprint** (trace theo độ hữu ích, giữ geometry gốc). Benchmark độc lập với baseline và global insertion trước khi kết hợp.
 
 - **Rectangular residual space:** lấy bounding rectangle của pha 1, tạo vùng chữ L ngoài nó (hai hình chữ nhật); nhanh nhưng bỏ sót phần lõm.
 - **Implicit free space:** kiểm tra vật cản lân cận bằng spatial index thay vì trace toàn bộ đa giác không gian trống.
@@ -92,7 +95,7 @@ Hai phương án nghiên cứu tiếp theo đã ghi chi tiết trong [Phase 2 al
 
 ### Experiment 01 — Baseline thực tế (2026-12-18)
 
-Đã triển khai C1: thử cụm một bộ bằng constructive search, lặp trên lưới chữ nhật, sau đó thử vùng chữ L và mở khóa các lớp biên theo giới hạn. Góc xoay lấy mẫu rời rạc; mặc định 90°, 5 giây, 2 lớp, mở khóa tối đa 50% cell. Pha 2 không làm giảm số bộ của incumbent.
+Đã triển khai Single-set Periodic Packing: thử cụm một bộ bằng constructive search, lặp trên lưới chữ nhật, sau đó thử vùng chữ L và mở khóa các lớp biên theo giới hạn. Góc xoay lấy mẫu rời rạc; mặc định 90°, 5 giây, 2 lớp, mở khóa tối đa 50% cell. Pha 2 không làm giảm số bộ của incumbent.
 
 **Kết quả trên fixture L + circle:** 5 bộ ở pha 1 → 7 bộ ở pha 2. Bổ sung thủ công được 8 bộ mà không di chuyển 7 bộ cũ (49,45% utilization). [Input và output kiểm chứng](experiments/periodic-boundary/evidence/) được lưu riêng. Thử nghiệm cục bộ cho phép tìm vị trí toàn tấm trong khi giữ nguyên các mảnh cũng đạt 8 bộ với bước 90°; chưa tích hợp vào baseline.
 
@@ -143,16 +146,16 @@ JSON là data contract chung; solver CLI và Web Worker trên Nesting Lab dùng 
 
 - [x] Tổng quát hóa bài toán và ghi nhận các hướng nghiên cứu.
 - [x] Prototype Nesting Lab, validator hình học và thao tác chỉnh sửa trực tiếp.
-- [x] Baseline thực nghiệm C1 + bounded adaptive boundary search, CLI JSON, Web Worker, metrics ROI và benchmark synthetic; xem [Experiment 01](experiments/periodic-boundary/README.md).
+- [x] Baseline thực nghiệm Single-set Periodic Packing + Bounded Adaptive Boundary Search, CLI JSON, Web Worker, metrics ROI và benchmark synthetic; xem [Experiment 01](experiments/periodic-boundary/README.md).
 - [x] 6 dataset synthetic mới, 11 fixture hồi quy và lưu bằng chứng 8 bộ trên trường hợp 02-concave.
 - [ ] Thử Global Residual Insertion độc lập, so sánh periodic-only / fixed L / adaptive / adaptive + global insertion.
 - [ ] Kiểm tra ngân sách tính toán, hard timeout và độ ổn định trên dataset lớn.
 - [ ] Đọc checker chính thức; đối chiếu fixture hợp lệ/không hợp lệ.
 - [ ] Phân tích 1.000 file huấn luyện: số bộ tiềm năng, kích thước, tỉ lệ hình, số loại/đỉnh, mức độ lặp và khả năng ghép cụm.
 - [ ] POC Jagua-rs / Sparrow và adapter JSON; xác minh độ chính xác và điều kiện sử dụng.
-- [ ] Xây dựng constructive baseline (B) và benchmark độc lập.
-- [ ] Nghiên cứu pattern generation, so sánh C1/C2/C3.
-- [ ] Thử Strategy I và cải tiến Strategy II; so sánh với nesting trực tiếp và Sparrow.
+- [ ] Xây dựng constructive Individual Piece Packing baseline và benchmark độc lập.
+- [ ] Nghiên cứu pattern generation, so sánh Single-set Periodic Packing, Multi-set Periodic Packing và Multi-pattern Packing.
+- [ ] Thử Multi-pattern Packing và cải tiến Two-phase Hierarchical Packing; so sánh với nesting trực tiếp và Sparrow.
 - [ ] Ablation study: so sánh tác động riêng của adaptive search, ROI stopping, góc xoay, cache, symmetry; chỉ giữ cải tiến hữu ích.
 
 **Evaluation:** cùng dataset, checker, phần cứng, ngân sách 120 giây/test và nhiều seed nếu ngẫu nhiên; tách tập tuning và tập kiểm chứng. Đo số bộ/WA trước, sau đó thời gian, time-to-first-valid, time-to-best, chi phí tạo cụm, bộ nhớ và lợi ích riêng của từng pha. So sánh chất lượng tại cùng ngân sách tính toán. Giữ phương pháp đơn giản nếu phương pháp phức tạp không cải thiện đáng kể.

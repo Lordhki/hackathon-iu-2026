@@ -1,6 +1,6 @@
 # Experiment 01 — Algorithm references & implementation traceability
 
-Phạm vi: baseline C1 + bounded adaptive boundary repair, ngày 2026-12-18.
+Phạm vi: baseline Single-set Periodic Packing + Bounded Adaptive Boundary Repair, ngày 2026-12-18.
 Các nguồn dưới đây giải thích nền tảng thuật toán và công trình liên quan;
 không có nghĩa solver sao chép hoặc tái hiện đầy đủ thuật toán của các bài báo.
 Đối chiếu theo tên hàm để dễ cập nhật sau mỗi experiment.
@@ -9,11 +9,11 @@ không có nghĩa solver sao chép hoặc tái hiện đầy đủ thuật toán
 
 | Thành phần | Triển khai hiện tại | Cơ sở / tài liệu tham khảo |
 |---|---|---|
-| Problem formulation & area upper bound (A) | `solve`: $U=\lfloor LW/A\rfloor$, với $A$ là tổng diện tích một bộ; không tính khe cắt hay hiệu ứng hình học. | Cận suy ra trực tiếp từ bảo toàn diện tích. [1] là nền tảng phân loại cutting & packing, không phải nguồn của riêng công thức này. |
+| Problem formulation & area upper bound | `solve`: $U=\lfloor LW/A\rfloor$, với $A$ là tổng diện tích một bộ; không tính khe cắt hay hiệu ứng hình học. | Cận suy ra trực tiếp từ bảo toàn diện tích. [1] là nền tảng phân loại cutting & packing, không phải nguồn của riêng công thức này. |
 | Discrete rotation & greedy construction | `orientations`, `appendSet`, `placeOne`: lấy mẫu góc đều (90° mặc định), xét mảnh lớn trước; đặt lần lượt, rollback cả bộ nếu thiếu một mảnh. | Constructive heuristics / limited rotations; [2], [3], [4]. Không chứng minh tối ưu theo góc hoặc thứ tự. |
 | Contact-inspired candidate generation | `placeOne`: các điểm ứng viên từ mép vải, AABB của vật cản, một số đỉnh đa giác và lưới thưa dự phòng; chọn vị trí hợp lệ có điểm tốt nhất trong mẫu. | Liên hệ với constructive placement và bottom-left-fill [3]. Công thức sinh ứng viên, giới hạn số anchor và candidate là heuristic của dự án, không phải NFP. |
 | Compact cell construction | `placeOne(compact=true)`: ưu tiên diện tích bounding rectangle sau khi đặt, cộng tie-break theo kích thước và vị trí. | Heuristic mục tiêu phụ của dự án; động cơ là giảm diện tích cụm để lặp [2], nhưng mật độ không phải tiêu chí duy nhất. |
-| Periodic packing (C1, pha 1) | `solve`: thử một số chiều rộng để xây cell chứa một bộ hoàn chỉnh; chọn cell có số bản sao khả thi lớn nhất trên lưới tịnh tiến chữ nhật, hòa điểm thì ưu tiên diện tích cell nhỏ hơn. | Periodic/lattice packing [2]. Bài báo xét các bản sao của một hình bằng nhau; baseline lặp một cell nhiều loại mảnh. Chưa tối ưu hai vector lattice tổng quát, double lattice hoặc liên kết giữa cell. |
+| Single-set Periodic Packing (pha 1) | `solve`: thử một số chiều rộng để xây cell chứa một bộ hoàn chỉnh; chọn cell có số bản sao khả thi lớn nhất trên lưới tịnh tiến chữ nhật, hòa điểm thì ưu tiên diện tích cell nhỏ hơn. | Periodic/lattice packing [2]. Bài báo xét các bản sao của một hình bằng nhau; baseline lặp một cell nhiều loại mảnh. Chưa tối ưu hai vector lattice tổng quát, double lattice hoặc liên kết giữa cell. |
 | Bottom-left-inspired repair (pha 2) | `placeOne(compact=false)`: xếp ứng viên theo $y(L+1)+x$, không phải thứ tự lexicographic bottom-left chính xác; đặt từng bộ trong vùng chữ L ngoài lõi. | [3] là tiền lệ về bottom-left-fill cho irregular packing. Baseline không tái hiện thuật toán hình học hay local search của bài báo. |
 | Bounded adaptive boundary search | `solve` vòng layer: giữ lõi, tháo cell ở hàng/cột biên, repack từ cùng bố cục pha 1; lần thử không cải thiện không thay incumbent. | Block/residual-space/partial repack [4]; tương đồng destroy-and-repair / LNS [5] và tăng neighborhood của VNS [6]. Là heuristic restart theo lớp do dự án thiết kế, không phải LNS/VNS/ALNS chuẩn. |
 | Spatial indexing & collision detection | `SpatialIndex`, `separation`, `G.distance`: hash grid đồng đều theo AABB, mở rộng truy vấn theo clearance, lọc bằng khoảng cách AABB rồi kiểm tra hình thực. | Broad phase / narrow phase, uniform grids và distance queries [7]; hình học trực tiếp trong nesting [8]. Không dùng raster collision, NFP hay Jagua. |
@@ -26,7 +26,7 @@ không phải tham số tối ưu đã được xác lập trong các công trì
 
 ## 2. Heuristic và giả thuyết riêng của dự án
 
-- **Hai pha C1 + boundary repair:** kết hợp tạo layout tuần hoàn nhanh với
+- **Two-phase Hierarchical Packing: single-set periodic packing + boundary repair:** kết hợp tạo layout tuần hoàn nhanh với
   repack biên có giới hạn. Mặc định 2 lần mở rộng, tháo tối đa 50% cell;
   đây là lựa chọn baseline, chưa qua tuning trên dữ liệu cuộc thi.
 - **ROI dựa trên diện tích dư:** lấy hình chữ nhật cố định $R$ bao pha 1,
@@ -65,7 +65,7 @@ trước khi đưa ra tuyên bố nghiên cứu.
 ## 4. Không thuộc baseline hiện tại
 
 Jagua, Sparrow, NFP/inner-fit polygon, Minkowski sum, pairwise clustering
-C2/C3, tối ưu lattice nghiêng, tối ưu góc liên tục, ALNS/VNS đầy đủ, MILP/CP
+Multi-set Periodic Packing, Multi-pattern Packing, tối ưu lattice nghiêng, tối ưu góc liên tục, ALNS/VNS đầy đủ, MILP/CP
 và global residual insertion là hướng nghiên cứu/thử nghiệm tiếp theo.
 Không trích dẫn chúng như phương pháp đã được áp dụng trong solver.
 Xem danh mục nghiên cứu mở rộng ở [README chính](../../README.md#8-references).
