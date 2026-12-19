@@ -44,7 +44,7 @@ Xem [Algorithm references & implementation traceability](REFERENCES.md) để đ
 
 | Flag | Giá trị | Ý nghĩa |
 |---|---:|---|
-| `--mode` | baseline | baseline, baseline-global, nfp, nfp-global |
+| `--mode` | baseline | baseline, baseline-global, nfp, nfp-global, nfp-portfolio |
 | `--time-ms` | 5000 | Ngân sách tổng, pha 1 dùng tối đa 40% thời gian tìm kiếm |
 | `--angle-step` | 90 | Bước lấy mẫu góc tính theo độ, từ 0 đến <360 |
 | `--max-layers` | 2 | Số lần mở rộng sau layer 0 |
