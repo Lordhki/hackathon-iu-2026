@@ -140,3 +140,7 @@ cho phép existing candidate search đặt thêm mảnh trên toàn tấm
 single-fixture, không phải benchmark thống kê.
 
 Đã tích hợp phép chèn sau sửa biên trong hai chế độ có hậu tố `-global`.
+
+### Failure analysis & Piece Ordering (thử nghiệm)
+
+Mode `nfp-portfolio-order`, CLI `--piece-order` và metrics thất bại theo từng cell/layer. Xem [ORDER.md](ORDER.md).
