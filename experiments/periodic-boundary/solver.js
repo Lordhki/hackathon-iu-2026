@@ -78,11 +78,12 @@ function allocation(options){
     Math.max(1,Math.min(total-1,Math.round(total*options.nfpFraction))):0;
   return [total-nfp,nfp];
 }
-function placeOne(type, index, L, W, core, deadline, compact, options) {
+function placeOne(type, index, L, W, core, deadline, compact, options, keep=1) {
   const items=index.items, extent=bboxAll(items);
   const anchors=items.length<=80?items:items.slice(0,16).concat(items.slice(-64));
   const [rx,ry]=core;
   let best=null,bestScore=Infinity,winner=null;
+  const top=[];
   const profile=options.profile;
   for(const shape of type.orientations) {
     if(performance.now()>=deadline)break;
@@ -148,7 +149,14 @@ function placeOne(type, index, L, W, core, deadline, compact, options) {
         seen.add(pos.key);count--;stats.evaluated++;
         const s=moved(shape,pos.x,pos.y);
         if(index.fits(s,profile)){
-          stats.valid++;best=s;bestScore=pos.score;winner=stats;cursor[i]=q.length;break;
+          stats.valid++;
+          if(keep===1){
+            best=s;bestScore=pos.score;winner=stats;cursor[i]=q.length;break;
+          }
+          top.push({piece:s,score:pos.score,source:stats});
+          top.sort((a,b)=>a.score-b.score);
+          if(top.length>keep)top.pop();
+          if(top.length===keep)bestScore=top[top.length-1].score;
         }
       }
       stats.evaluationMs+=performance.now()-t;
@@ -157,6 +165,10 @@ function placeOne(type, index, L, W, core, deadline, compact, options) {
     const left=evaluate(0,budgets[0]);
     const spare=evaluate(1,budgets[1]+left);
     if(spare&&cursor[0]<queues[0].length)evaluate(0,spare);
+  }
+  if(keep>1){
+    for(const choice of top)choice.source.selected++;
+    return top;
   }
   if(winner)winner.selected++;
   return best;
@@ -173,6 +185,40 @@ function appendSet(types,index,id,L,W,core,deadline,compact,options,onFailure) {
   if(index.items.length===start+types.length)return true;
   while(index.items.length>start)index.pop();
   return false;
+}
+// Bounded breadth-first search for exactly one complete periodic cell.
+function beamCell(types,cellSize,width,W,deadline,options){
+  const K=options.beamWidth,stats={expanded:0,children:0,pruned:0,duplicates:0,deadEnds:0,maxFrontier:1,depth:0};
+  let states=[{items:[],score:0,repetitions:0}];
+  const key=items=>JSON.stringify(items.map(s=>[s.piece_id,s.angle??0,
+    ...s.box.slice(0,2).map(x=>x.toFixed(7))]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
+  for(let depth=0;depth<types.length;depth++){
+    const type=types[depth],next=[],seen=new Set();
+    for(const state of states){
+      if(performance.now()>=deadline)break;
+      stats.expanded++;
+      const index=new SpatialIndex(cellSize,state.items);
+      const fits=placeOne(type,index,width,W,[0,0],deadline,true,options,K);
+      const choices=K===1?(fits?[{piece:fits,score:0}]:[]):fits;
+      if(!choices.length)stats.deadEnds++;
+      for(const choice of choices){
+        const piece={...choice.piece,set_id:1},items=state.items.concat(piece),id=key(items);
+        if(seen.has(id)){stats.duplicates++;continue;}
+        seen.add(id);stats.children++;
+        const [,,x,y]=bboxAll(items);
+        const repetitions=Math.floor((options.sheetL+CLEARANCE)/(x+CLEARANCE))*
+          Math.floor((options.sheetW+CLEARANCE)/(y+CLEARANCE));
+        next.push({items,score:choice.score,repetitions});
+      }
+    }
+    if(!next.length)return {items:null,stats,failure:{piece:type.id,reason:performance.now()>=deadline?'deadline':'no_candidate'}};
+    const last=depth===types.length-1;
+    next.sort((a,b)=>(last?b.repetitions-a.repetitions:0)||a.score-b.score);
+    stats.pruned+=Math.max(0,next.length-K);
+    states=next.slice(0,K);
+    stats.depth=depth+1;stats.maxFrontier=Math.max(stats.maxFrontier,states.length);
+  }
+  return {items:states[0].items,stats,failure:null};
 }
 function clipPolygon(v,axis,limit,less) {
   if(!v.length)return [];
@@ -226,9 +272,10 @@ function prepare(input, userOptions={}) {
   input=G.normalizeInput(input);
   const report=G.validate(input,{placements:[]});
   if(!report.valid)throw Error(report.errors.map(e=>e.message).join('; '));
-  const options={mode:'baseline',globalFraction:0.2,nfpFraction:0.5,timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:0.5,candidates:256,maxPieces:20000,roiPatience:0,minRoi:0,...userOptions};
-  if(!['baseline','baseline-global','nfp','nfp-global','nfp-portfolio'].includes(options.mode)||
+  const options={mode:'baseline',globalFraction:0.2,nfpFraction:0.5,beamWidth:userOptions.mode==='nfp-portfolio-beam'?8:4,timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:0.5,candidates:256,maxPieces:20000,roiPatience:0,minRoi:0,...userOptions};
+  if(!['baseline','baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam'].includes(options.mode)||
     ![options.globalFraction,options.nfpFraction].every(f=>Number.isFinite(f)&&f>0&&f<1)||
+    !Number.isInteger(options.beamWidth)||options.beamWidth<1||options.beamWidth>8||
     !Number.isFinite(options.timeMs)||options.timeMs<1||options.timeMs>120000 ||
     !Number.isInteger(options.angleStep)||options.angleStep<1||options.angleStep>360||
     !Number.isInteger(options.maxLayers)||options.maxLayers<0||options.maxLayers>100||
@@ -275,21 +322,32 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
   const widths=[L,W,Math.sqrt(A),Math.sqrt(A)*1.25,Math.sqrt(A)*1.6,Math.sqrt(A)*2,Math.sqrt(A)*3]
     .filter(x=>x>0&&x<=L+TOL);
   let trials=0;const cellTrials=[];
-  for(const width of [...new Set(widths)]) {
+  const beamEnabled=options.mode==='nfp-beam';
+  const uniqueWidths=[...new Set(widths)];
+  for(const width of uniqueWidths) {
     if(performance.now()>=phase1Deadline)break;
     const index=new SpatialIndex(cellSize);
     trials++;
-    let failure=null;
-    if(!appendSet(cellTypes,index,1,width,W,[0,0],phase1Deadline,true,options,(piece,reason)=>{failure={piece,reason};})){
-      cellTrials.push({width,complete:false,failure});continue;
+    let failure=null,cellItems,beamStats;
+    if(beamEnabled){
+      // Share the remaining phase-1 time across widths; do not let a single
+      // difficult beam consume all opportunities to construct a pattern.
+      const t=performance.now(),trialEnd=t+(phase1Deadline-t)/(uniqueWidths.length-trials+1);
+      const r=beamCell(cellTypes,cellSize,width,W,trialEnd,options);
+      cellItems=r.items;failure=r.failure;beamStats=r.stats;
+    }else if(appendSet(cellTypes,index,1,width,W,[0,0],phase1Deadline,true,options,(piece,reason)=>{failure={piece,reason};})){
+      cellItems=index.items;
     }
-    const [,,cw,ch]=bboxAll(index.items);
+    if(!cellItems){
+      cellTrials.push({width,complete:false,failure,...(beamStats?{beam:beamStats}:{})});continue;
+    }
+    const [,,cw,ch]=bboxAll(cellItems);
     const px=cw+CLEARANCE,py=ch+CLEARANCE;
     const cols=Math.floor((L+CLEARANCE)/px),rows=Math.floor((W+CLEARANCE)/py);
     const n=Math.min(cap,cols*rows);
-    cellTrials.push({width,complete:true,sets:n,cell:[cw,ch]});
+    cellTrials.push({width,complete:true,sets:n,cell:[cw,ch],...(beamStats?{beam:beamStats}:{})});
     if(!pattern||n>pattern.n||n===pattern.n&&cw*ch<pattern.cw*pattern.ch)
-      pattern={items:index.items,cw,ch,px,py,cols,rows,n};
+      pattern={items:cellItems,cw,ch,px,py,cols,rows,n};
     if(n===cap)break;
   }
   const initial=[],cells=[];
@@ -389,7 +447,7 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
 // A bounded sequential portfolio. Each attempt uses the same geometry engine
 // and candidate cap. Keep the best independently validated full layout.
 function solve(raw,userOptions={},publish,elapsed=0){
-  if(userOptions.mode!=='nfp-portfolio')return solveCore(raw,userOptions,publish,elapsed);
+  if(!['nfp-portfolio','nfp-portfolio-beam'].includes(userOptions.mode))return solveCore(raw,userOptions,publish,elapsed);
   const start=performance.now()-elapsed;
   const {input,options,empty}=prepare(raw,userOptions);
   // Core attempts reserve their own finalization; leave an outer reserve too.
@@ -397,6 +455,9 @@ function solve(raw,userOptions={},publish,elapsed=0){
   const variants=[
     {name:'greedy',mode:'baseline',fraction:.35},
     {name:'nfp',mode:'nfp',fraction:.45},
+    ...(options.mode==='nfp-portfolio-beam'?
+      [...new Set([2,4,options.beamWidth].filter(k=>k<=options.beamWidth))]
+        .sort((a,b)=>a-b).map(k=>({name:'nfp-beam-'+k,mode:'nfp-beam',beamWidth:k,fraction:.60})):[]),
     {name:'nfp-repeat-score',mode:'nfp',score:'repeat',fraction:.35},
     {name:'nfp-span-order',mode:'nfp',order:'span',fraction:.35},
     {name:'nfp-greedy-heavy',mode:'nfp',nfpFraction:options.nfpFraction/2,fraction:1},
@@ -421,7 +482,7 @@ function solve(raw,userOptions={},publish,elapsed=0){
     const budget=Math.min(remaining,options.timeMs*v.fraction);
     const t=performance.now();
     const attempt=solveCore(input,{...options,mode:v.mode,timeMs:budget,
-      nfpFraction:v.nfpFraction??options.nfpFraction},
+      nfpFraction:v.nfpFraction??options.nfpFraction,beamWidth:v.beamWidth??options.beamWidth},
       result=>consider(result,v.name),0,v);
     attempts.push({name:v.name,budgetMs:budget,timeMs:performance.now()-t,
       sets:attempt.metrics.final.sets,phase1:attempt.metrics.phase1.sets,
