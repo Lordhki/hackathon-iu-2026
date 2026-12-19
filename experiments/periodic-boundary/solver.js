@@ -78,7 +78,7 @@ function allocation(options){
     Math.max(1,Math.min(total-1,Math.round(total*options.nfpFraction))):0;
   return [total-nfp,nfp];
 }
-function placeOne(type, index, L, W, core, deadline, compact, options, keep=1) {
+function placeOne(type, index, L, W, core, deadline, compact, options, keep=1, trace) {
   const items=index.items, extent=bboxAll(items);
   const anchors=items.length<=80?items:items.slice(0,16).concat(items.slice(-64));
   const [rx,ry]=core;
@@ -89,6 +89,7 @@ function placeOne(type, index, L, W, core, deadline, compact, options, keep=1) {
     if(performance.now()>=deadline)break;
     const w=shape.box[2],h=shape.box[3];
     if(w>L+TOL||h>W+TOL)continue;
+    if(trace)trace.orientations++;
     const started=performance.now();
     let source=profile.greedy,candidates=new Map();
     function add(x,y) {
@@ -139,6 +140,7 @@ function placeOne(type, index, L, W, core, deadline, compact, options, keep=1) {
     for(const key of extra.keys())if(original.has(key))profile.shared++;
     const queues=[original,extra].map(map=>[...map.values()].sort((a,b)=>a.score-b.score));
     const budgets=profile.allocation,cursor=[0,0],seen=new Set();
+    if(trace)trace.queued+=queues[0].length+queues[1].length;
     // Sorted queues: after the first fit, no later entry from that source can win.
     function evaluate(i,count){
       const stats=i?nfp:greedy,t=performance.now(),q=queues[i];
@@ -146,7 +148,7 @@ function placeOne(type, index, L, W, core, deadline, compact, options, keep=1) {
         const pos=q[cursor[i]++];
         if(pos.score>=bestScore){cursor[i]=q.length;break;}
         if(seen.has(pos.key))continue;
-        seen.add(pos.key);count--;stats.evaluated++;
+        seen.add(pos.key);count--;stats.evaluated++;if(trace)trace.evaluated++;
         const s=moved(shape,pos.x,pos.y);
         if(index.fits(s,profile)){
           stats.valid++;
@@ -165,6 +167,7 @@ function placeOne(type, index, L, W, core, deadline, compact, options, keep=1) {
     const left=evaluate(0,budgets[0]);
     const spare=evaluate(1,budgets[1]+left);
     if(spare&&cursor[0]<queues[0].length)evaluate(0,spare);
+    if(trace&&cursor.some((c,i)=>c<queues[i].length))trace.unvisited+=queues.reduce((n,q,i)=>n+q.length-cursor[i],0);
   }
   if(keep>1){
     for(const choice of top)choice.source.selected++;
@@ -174,12 +177,17 @@ function placeOne(type, index, L, W, core, deadline, compact, options, keep=1) {
   return best;
 
 }
+const newTrace=()=>({orientations:0,queued:0,evaluated:0,unvisited:0});
+function failureReason(trace,deadline){
+  return performance.now()>=deadline?'deadline':!trace.orientations?'no_orientation_fits':trace.unvisited?'candidate_budget':'no_candidate';
+}
 function appendSet(types,index,id,L,W,core,deadline,compact,options,onFailure) {
   const start=index.items.length;
   for(const type of types) {
-    if(performance.now()>=deadline){if(onFailure)onFailure(type.id,'deadline');break;}
-    const p=placeOne(type,index,L,W,core,deadline,compact,options);
-    if(!p){if(onFailure)onFailure(type.id,'no_candidate');break;}
+    const trace=newTrace(),depth=index.items.length-start;
+    if(performance.now()>=deadline){if(onFailure)onFailure(type.id,'deadline',{depth,total:types.length,trace});break;}
+    const p=placeOne(type,index,L,W,core,deadline,compact,options,1,trace);
+    if(!p){if(onFailure)onFailure(type.id,failureReason(trace,deadline),{depth,total:types.length,trace});break;}
     p.set_id=id;index.add(p);
   }
   if(index.items.length===start+types.length)return true;
@@ -193,12 +201,12 @@ function beamCell(types,cellSize,width,W,deadline,options){
   const key=items=>JSON.stringify(items.map(s=>[s.piece_id,s.angle??0,
     ...s.box.slice(0,2).map(x=>x.toFixed(7))]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
   for(let depth=0;depth<types.length;depth++){
-    const type=types[depth],next=[],seen=new Set();
+    const type=types[depth],next=[],seen=new Set(),trace=newTrace();
     for(const state of states){
       if(performance.now()>=deadline)break;
       stats.expanded++;
       const index=new SpatialIndex(cellSize,state.items);
-      const fits=placeOne(type,index,width,W,[0,0],deadline,true,options,K);
+      const fits=placeOne(type,index,width,W,[0,0],deadline,true,options,K,trace);
       const choices=K===1?(fits?[{piece:fits,score:0}]:[]):fits;
       if(!choices.length)stats.deadEnds++;
       for(const choice of choices){
@@ -211,7 +219,7 @@ function beamCell(types,cellSize,width,W,deadline,options){
         next.push({items,score:choice.score,repetitions});
       }
     }
-    if(!next.length)return {items:null,stats,failure:{piece:type.id,reason:performance.now()>=deadline?'deadline':'no_candidate'}};
+    if(!next.length)return {items:null,stats,failure:{piece:type.id,reason:failureReason(trace,deadline),depth,total:types.length,trace}};
     const last=depth===types.length-1;
     next.sort((a,b)=>(last?b.repetitions-a.repetitions:0)||a.score-b.score);
     stats.pruned+=Math.max(0,next.length-K);
@@ -272,9 +280,10 @@ function prepare(input, userOptions={}) {
   input=G.normalizeInput(input);
   const report=G.validate(input,{placements:[]});
   if(!report.valid)throw Error(report.errors.map(e=>e.message).join('; '));
-  const options={mode:'baseline',globalFraction:0.2,nfpFraction:0.5,beamWidth:userOptions.mode==='nfp-portfolio-beam'?8:4,timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:0.5,candidates:256,maxPieces:20000,roiPatience:0,minRoi:0,...userOptions};
-  if(!['baseline','baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam'].includes(options.mode)||
+  const options={mode:'baseline',globalFraction:0.2,nfpFraction:0.5,beamWidth:['nfp-portfolio-beam','nfp-portfolio-order'].includes(userOptions.mode)?8:4,pieceOrder:'area',timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:0.5,candidates:256,maxPieces:20000,roiPatience:0,minRoi:0,...userOptions};
+  if(!['baseline','baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam','nfp-portfolio-order'].includes(options.mode)||
     ![options.globalFraction,options.nfpFraction].every(f=>Number.isFinite(f)&&f>0&&f<1)||
+    !PIECE_ORDERS.includes(options.pieceOrder)||
     !Number.isInteger(options.beamWidth)||options.beamWidth<1||options.beamWidth>8||
     !Number.isFinite(options.timeMs)||options.timeMs<1||options.timeMs>120000 ||
     !Number.isInteger(options.angleStep)||options.angleStep<1||options.angleStep>360||
@@ -290,6 +299,28 @@ function prepare(input, userOptions={}) {
     phase2:{iterations:[],gain:0,stopReason:'time_budget'},
     final:{sets:0,waste:report.waste,utilization:0,valid:true,timeMs:0}}};
   return {input,options,empty};
+}
+const PIECE_ORDERS=['area','span','bbox','minor','void','interleave'];
+function orderedTypes(types,order){
+  if(order==='area')return types;
+  const dims=t=>t.orientations[0].box.slice(2);
+  const measure=t=>{
+    const [w,h]=dims(t);
+    if(order==='span')return Math.max(w,h);
+    if(order==='bbox')return w*h;
+    if(order==='minor')return Math.min(w,h);
+    if(order==='void')return w*h-t.area;
+    return t.area;
+  };
+  if(order==='interleave'){
+    // Keep large types first, but avoid exhausting all copies before trying
+    // other types. Repeated pieces remain individual instances.
+    const groups=new Map(),result=[];
+    for(const t of types){if(!groups.has(t.id))groups.set(t.id,[]);groups.get(t.id).push(t);}
+    for(let i=0;result.length<types.length;i++)for(const g of groups.values())if(i<g.length)result.push(g[i]);
+    return result;
+  }
+  return types.slice().sort((a,b)=>measure(b)-measure(a)||b.area-a.area);
 }
 function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
   const start=performance.now()-elapsed;
@@ -311,10 +342,8 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
   const {L,W}=input;
   const types=input.pieces.flatMap(p=>Array(p.quantity).fill({id:p.id,area:pieceArea(p),orientations:orientations(p,options.angleStep)}))
     .sort((a,b)=>b.area-a.area);
-  const cellTypes=experiment.order==='span'?types.slice().sort((a,b)=>{
-    const span=t=>Math.max(t.orientations[0].box[2],t.orientations[0].box[3]);
-    return span(b)-span(a)||b.area-a.area;
-  }):types;
+  const repairTypes=orderedTypes(types,options.pieceOrder);
+  const cellTypes=experiment.order==='span'?orderedTypes(types,'span'):repairTypes;
   const A=types.reduce((s,p)=>s+p.area,0), upper=Math.floor(L*W/A);
   const cap=Math.min(upper,Math.floor(options.maxPieces/types.length));
   const cellSize=Math.max(1,Math.sqrt(A/types.length),Math.max(L,W)/256);
@@ -335,7 +364,7 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
       const t=performance.now(),trialEnd=t+(phase1Deadline-t)/(uniqueWidths.length-trials+1);
       const r=beamCell(cellTypes,cellSize,width,W,trialEnd,options);
       cellItems=r.items;failure=r.failure;beamStats=r.stats;
-    }else if(appendSet(cellTypes,index,1,width,W,[0,0],phase1Deadline,true,options,(piece,reason)=>{failure={piece,reason};})){
+    }else if(appendSet(cellTypes,index,1,width,W,[0,0],phase1Deadline,true,options,(piece,reason,details)=>{failure={piece,reason,...details};})){
       cellItems=index.items;
     }
     if(!cellItems){
@@ -366,7 +395,7 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
   function snapshot(items,reason){
     const result=output(items),report=G.validate(input,result);
     if(!report.valid)throw Error('Internal validation failed: '+JSON.stringify(report.errors.slice(0,3)));
-    return {output:result,phase1Output:output(initial),metrics:{profile,insertion,cellTrials,strategy:'C1 + bounded boundary repair',options,areaSet:A,areaUpperBound:upper,
+    return {output:result,phase1Output:output(initial),metrics:{profile,insertion,cellTrials,placementOrder:{cell:cellTypes.map(t=>t.id),repair:repairTypes.map(t=>t.id)},strategy:'C1 + bounded boundary repair',options,areaSet:A,areaUpperBound:upper,
       phase1:{sets:cells.length,trials,rectangle:[X,Y],S:s0,timeMs:phase1Ms,cell:pattern?{width:pattern.cw,height:pattern.ch,stepX:pattern.px,stepY:pattern.py,cols:pattern.cols,rows:pattern.rows}:null},
       phase2:{iterations,gain:report.n-cells.length,stopReason:reason},
       final:{sets:report.n,waste:report.waste,utilization:report.utilization,valid:true,timeMs:performance.now()-start}}};
@@ -399,11 +428,11 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
     const locked=frozen.flatMap((c,i)=>c.parts.map(p=>({...p,set_id:i+1})));
     const core=bboxAll(locked).slice(2);
     const index=new SpatialIndex(cellSize,locked);
-    let n=frozen.length;
+    let n=frozen.length,failedSet=null;
     // Attempt to restore released sets and then increase total set count.
     const layerDeadline=Math.min(deadline,t+(deadline-t)/(options.maxLayers-layer+1));
     while(n<cap&&performance.now()<layerDeadline) {
-      if(!appendSet(types,index,n+1,L,W,core,layerDeadline,false,options))break;
+      if(!appendSet(repairTypes,index,n+1,L,W,core,layerDeadline,false,options,(piece,reason,details)=>{failedSet={setId:n+1,piece,reason,...details};}))break;
       n++;
       if(n>bestN){insertion.before=insertion.after=n;checkpoint(index.items,n);}
     }
@@ -416,7 +445,7 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
     const bestS=Math.max(0,X*Y-best.reduce((s,p)=>s+insideArea(p,X,Y),0));
     const dt=performance.now()-t,delta=prevS-S,roi=delta/Math.max(dt,1e-9);
     iterations.push({layer,core,lockedSets:frozen.length,releasedSets:cells.length-frozen.length,
-      attemptedSets:n,incumbentSets:bestN,improved,S,deltaS:delta,roiMm2PerMs:roi,incumbentS:bestS,timeMs:dt});
+      attemptedSets:n,incumbentSets:bestN,improved,failedSet,S,deltaS:delta,roiMm2PerMs:roi,incumbentS:bestS,timeMs:dt});
     prevS=S;
     stagnant=!improved&&roi<=options.minRoi?stagnant+1:0;
     if(options.roiPatience&&stagnant>=options.roiPatience){stopReason='experimental_roi';break;}
@@ -430,7 +459,7 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
     // All retained placements are immutable obstacles, even inside the old core.
     const index=new SpatialIndex(cellSize,best);
     while(bestN<cap && performance.now()<searchEnd){
-      if(!appendSet(types,index,bestN+1,L,W,[0,0],searchEnd,false,options))break;
+      if(!appendSet(repairTypes,index,bestN+1,L,W,[0,0],searchEnd,false,options,(piece,reason,details)=>{insertion.failedSet={setId:bestN+1,piece,reason,...details};}))break;
       bestN++;
       insertion.after=bestN;insertion.added++;insertion.timeMs=performance.now()-t;
       checkpoint(index.items,bestN);
@@ -447,15 +476,17 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
 // A bounded sequential portfolio. Each attempt uses the same geometry engine
 // and candidate cap. Keep the best independently validated full layout.
 function solve(raw,userOptions={},publish,elapsed=0){
-  if(!['nfp-portfolio','nfp-portfolio-beam'].includes(userOptions.mode))return solveCore(raw,userOptions,publish,elapsed);
+  if(!['nfp-portfolio','nfp-portfolio-beam','nfp-portfolio-order'].includes(userOptions.mode))return solveCore(raw,userOptions,publish,elapsed);
   const start=performance.now()-elapsed;
   const {input,options,empty}=prepare(raw,userOptions);
   // Core attempts reserve their own finalization; leave an outer reserve too.
   const end=start+options.timeMs*.95;
   const variants=[
     {name:'greedy',mode:'baseline',fraction:.35},
+    ...(options.mode==='nfp-portfolio-order'?PIECE_ORDERS.slice(1).map(order=>(
+      {name:'greedy-order-'+order,mode:'baseline',pieceOrder:order,fraction:.12})):[]),
     {name:'nfp',mode:'nfp',fraction:.45},
-    ...(options.mode==='nfp-portfolio-beam'?
+    ...(['nfp-portfolio-beam','nfp-portfolio-order'].includes(options.mode)?
       [...new Set([2,4,options.beamWidth].filter(k=>k<=options.beamWidth))]
         .sort((a,b)=>a-b).map(k=>({name:'nfp-beam-'+k,mode:'nfp-beam',beamWidth:k,fraction:.60})):[]),
     {name:'nfp-repeat-score',mode:'nfp',score:'repeat',fraction:.35},
@@ -463,7 +494,8 @@ function solve(raw,userOptions={},publish,elapsed=0){
     {name:'nfp-greedy-heavy',mode:'nfp',nfpFraction:options.nfpFraction/2,fraction:1},
   ];
   let best=empty,winner='empty';
-  const attempts=[];
+  const attempts=[],seenOrders=new Set();
+  const orderInput=options.mode==='nfp-portfolio-order'?input.pieces.flatMap(p=>Array(p.quantity).fill({id:p.id,area:pieceArea(p),orientations:orientations(p,options.angleStep)})).sort((a,b)=>b.area-a.area):null;
   function decorate(result){
     return {...result,metrics:{...result.metrics,options,
       portfolio:{winner,attempts:attempts.slice()},
@@ -477,16 +509,21 @@ function solve(raw,userOptions={},publish,elapsed=0){
     }
   }
   for(const v of variants){
+    if(orderInput&&v.mode==='baseline'){
+      const signature=JSON.stringify(orderedTypes(orderInput,v.pieceOrder??options.pieceOrder).map(t=>t.id));
+      if(seenOrders.has(signature))continue;
+      seenOrders.add(signature);
+    }
     const remaining=end-performance.now();
     if(remaining<1||best.metrics.final.sets>=empty.metrics.areaUpperBound)break;
     const budget=Math.min(remaining,options.timeMs*v.fraction);
     const t=performance.now();
     const attempt=solveCore(input,{...options,mode:v.mode,timeMs:budget,
-      nfpFraction:v.nfpFraction??options.nfpFraction,beamWidth:v.beamWidth??options.beamWidth},
+      nfpFraction:v.nfpFraction??options.nfpFraction,beamWidth:v.beamWidth??options.beamWidth,pieceOrder:v.pieceOrder??options.pieceOrder},
       result=>consider(result,v.name),0,v);
     attempts.push({name:v.name,budgetMs:budget,timeMs:performance.now()-t,
       sets:attempt.metrics.final.sets,phase1:attempt.metrics.phase1.sets,
-      cellTrials:attempt.metrics.cellTrials});
+      cellTrials:attempt.metrics.cellTrials,placementOrder:attempt.metrics.placementOrder,phase2Failures:attempt.metrics.phase2.iterations.flatMap(t=>t.failedSet?[t.failedSet]:[])});
     consider(attempt,v.name,true);
   }
   return decorate(best);
