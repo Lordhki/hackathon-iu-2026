@@ -140,3 +140,7 @@ cho phép existing candidate search đặt thêm mảnh trên toàn tấm
 single-fixture, không phải benchmark thống kê.
 
 Đã tích hợp phép chèn sau sửa biên trong hai chế độ có hậu tố `-global`.
+
+### Edge-directed Rotation Refinement (thử nghiệm)
+
+Hai mode `nfp-beam-rotation` và `nfp-portfolio-rotation` bổ sung góc theo cạnh dài trong Phase 1. Xem [ROTATION.md](ROTATION.md) để biết giới hạn, benchmark và cách chạy.
