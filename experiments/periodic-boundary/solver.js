@@ -28,6 +28,73 @@ function orientations(p, step) {
   }
   return out;
 }
+// Bounded, edge-directed rotation proposals. Angles use the same normalized
+// AABB anchor and original vertices as uniform orientations.
+const angleMod=(a,m)=>((a%m)+m)%m;
+const angleDistance=(a,b,m)=>Math.min(angleMod(a-b,m),angleMod(b-a,m));
+function dominantEdges(p){
+  if(p.radius)return [];
+  const edges=p.vertices.map(([x,y],i)=>{
+    const [u,v]=p.vertices[(i+1)%p.vertices.length];
+    return {angle:angleMod(Math.atan2(v-y,u-x)*180/Math.PI,180),length:Math.hypot(u-x,v-y)};
+  }).sort((a,b)=>b.length-a.length);
+  const dominant=[];
+  for(const e of edges){
+    if(e.length<edges[0].length*.25||dominant.length>=4)break;
+    if(!dominant.some(d=>angleDistance(d.angle,e.angle,180)<2))dominant.push(e);
+  }
+  return dominant;
+}
+function refinedOrientations(p,base,edges,targets,limit,L,W,deadline){
+  if(p.radius||!edges.length||edges.every(e=>angleDistance(e.angle,0,90)<2))return [];
+  const longest=edges[0].length,baseArea=Math.min(...base.map(s=>s.box[2]*s.box[3]));
+  const proposals=new Map();
+  for(const e of edges){
+    if(performance.now()>=deadline)break;
+    for(const target of targets){
+      // Align undirected edges; retain both directions and quarter turns.
+      for(let quarter=0;quarter<4;quarter++){
+        const angle=Number(angleMod(target.angle-e.angle+quarter*90,360).toFixed(6))%360;
+        if(base.some(s=>angleDistance(angle,s.angle,360)<2))continue;
+        if(proposals.has(angle)&&proposals.get(angle).contact>=e.length/longest*target.weight)continue;
+        const shape={piece_id:p.id,angle,vertices:G.transform(p.vertices,angle*Math.PI/180,[0,0])};
+        const [x,y]=G.bounds(shape),s=moved(shape,-x,-y);
+        const w=s.box[2],h=s.box[3];
+        if(w>L+TOL||h>W+TOL)continue;
+        const contact=e.length/longest*target.weight;
+        const score=contact+0.8*Math.log(baseArea/(w*h));
+        proposals.set(angle,{s,contact,score});
+      }
+    }
+  }
+  const result=[];
+  for(const {s} of [...proposals.values()].sort((a,b)=>b.score-a.score||a.s.angle-b.s.angle)){
+    if(!result.some(t=>angleDistance(t.angle,s.angle,360)<2))result.push(s);
+    if(result.length>=limit)break;
+  }
+  return result;
+}
+function rotationTypes(input,baseTypes,options,deadline){
+  const groups=input.pieces.map(p=>({p,edges:dominantEdges(p)}));
+  // Prefer axes. Add a small number of representative long edge directions
+  // from the other pieces; no dataset IDs or fixed hand-tuned angles.
+  const all=groups.flatMap(({p,edges})=>edges.map(e=>({...e,id:p.id}))).sort((a,b)=>b.length-a.length);
+  const targets=[{angle:0,weight:1,id:null}];
+  for(const e of all){
+    if(targets.length>=5)break;
+    const angle=angleMod(e.angle,90);
+    if(!targets.some(t=>angleDistance(t.angle,angle,90)<2))targets.push({angle,weight:.65,id:e.id});
+  }
+  const byId=new Map(),stats={limit:options.rotationLimit,targets:targets.map(t=>t.angle),types:[],extraInCell:0};
+  for(const {p,edges} of groups){
+    const base=baseTypes.find(t=>t.id===p.id).orientations;
+    const extra=performance.now()<deadline?refinedOrientations(p,base,edges,targets.filter(t=>t.id!==p.id),options.rotationLimit,input.L,input.W,deadline):[];
+    byId.set(p.id,extra);
+    stats.types.push({id:p.id,base:base.length,extra:extra.map(s=>s.angle)});
+  }
+  return {types:baseTypes.map(t=>({...t,orientations:t.orientations.concat(byId.get(t.id))})),stats,
+    isExtra:s=>byId.get(s.piece_id).some(t=>t.angle===s.angle)};
+}
 function separation(a,b) {
   return Math.hypot(Math.max(0,a[0]-b[2],b[0]-a[2]),Math.max(0,a[1]-b[3],b[1]-a[3]));
 }
@@ -272,10 +339,11 @@ function prepare(input, userOptions={}) {
   input=G.normalizeInput(input);
   const report=G.validate(input,{placements:[]});
   if(!report.valid)throw Error(report.errors.map(e=>e.message).join('; '));
-  const options={mode:'baseline',globalFraction:0.2,nfpFraction:0.5,beamWidth:userOptions.mode==='nfp-portfolio-beam'?8:4,timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:0.5,candidates:256,maxPieces:20000,roiPatience:0,minRoi:0,...userOptions};
-  if(!['baseline','baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam'].includes(options.mode)||
+  const options={mode:'baseline',globalFraction:0.2,nfpFraction:0.5,beamWidth:['nfp-portfolio-beam','nfp-portfolio-rotation'].includes(userOptions.mode)?8:userOptions.mode==='nfp-beam-rotation'?2:4,rotationLimit:4,timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:0.5,candidates:256,maxPieces:20000,roiPatience:0,minRoi:0,...userOptions};
+  if(!['baseline','baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam','nfp-beam-rotation','nfp-portfolio-rotation'].includes(options.mode)||
     ![options.globalFraction,options.nfpFraction].every(f=>Number.isFinite(f)&&f>0&&f<1)||
     !Number.isInteger(options.beamWidth)||options.beamWidth<1||options.beamWidth>8||
+    !Number.isInteger(options.rotationLimit)||options.rotationLimit<1||options.rotationLimit>8||
     !Number.isFinite(options.timeMs)||options.timeMs<1||options.timeMs>120000 ||
     !Number.isInteger(options.angleStep)||options.angleStep<1||options.angleStep>360||
     !Number.isInteger(options.maxLayers)||options.maxLayers<0||options.maxLayers>100||
@@ -311,10 +379,12 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
   const {L,W}=input;
   const types=input.pieces.flatMap(p=>Array(p.quantity).fill({id:p.id,area:pieceArea(p),orientations:orientations(p,options.angleStep)}))
     .sort((a,b)=>b.area-a.area);
-  const cellTypes=experiment.order==='span'?types.slice().sort((a,b)=>{
+  const rotation=options.mode==='nfp-beam-rotation'?rotationTypes(input,types,options,Math.min(phase1Deadline,start+searchMs*.05)):null;
+  const searchTypes=rotation?rotation.types:types;
+  const cellTypes=experiment.order==='span'?searchTypes.slice().sort((a,b)=>{
     const span=t=>Math.max(t.orientations[0].box[2],t.orientations[0].box[3]);
     return span(b)-span(a)||b.area-a.area;
-  }):types;
+  }):searchTypes;
   const A=types.reduce((s,p)=>s+p.area,0), upper=Math.floor(L*W/A);
   const cap=Math.min(upper,Math.floor(options.maxPieces/types.length));
   const cellSize=Math.max(1,Math.sqrt(A/types.length),Math.max(L,W)/256);
@@ -322,7 +392,7 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
   const widths=[L,W,Math.sqrt(A),Math.sqrt(A)*1.25,Math.sqrt(A)*1.6,Math.sqrt(A)*2,Math.sqrt(A)*3]
     .filter(x=>x>0&&x<=L+TOL);
   let trials=0;const cellTrials=[];
-  const beamEnabled=options.mode==='nfp-beam';
+  const beamEnabled=options.mode==='nfp-beam'||options.mode==='nfp-beam-rotation';
   const uniqueWidths=[...new Set(widths)];
   for(const width of uniqueWidths) {
     if(performance.now()>=phase1Deadline)break;
@@ -345,11 +415,12 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
     const px=cw+CLEARANCE,py=ch+CLEARANCE;
     const cols=Math.floor((L+CLEARANCE)/px),rows=Math.floor((W+CLEARANCE)/py);
     const n=Math.min(cap,cols*rows);
-    cellTrials.push({width,complete:true,sets:n,cell:[cw,ch],...(beamStats?{beam:beamStats}:{})});
+    cellTrials.push({width,complete:true,sets:n,cell:[cw,ch],...(rotation?{extraAngles:cellItems.filter(rotation.isExtra).length}:{}),...(beamStats?{beam:beamStats}:{})});
     if(!pattern||n>pattern.n||n===pattern.n&&cw*ch<pattern.cw*pattern.ch)
       pattern={items:cellItems,cw,ch,px,py,cols,rows,n};
     if(n===cap)break;
   }
+  if(rotation&&pattern)rotation.stats.extraInCell=pattern.items.filter(rotation.isExtra).length;
   const initial=[],cells=[];
   if(pattern)for(let i=0;i<pattern.n;i++) {
     const col=i%pattern.cols,row=Math.floor(i/pattern.cols);
@@ -366,7 +437,7 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
   function snapshot(items,reason){
     const result=output(items),report=G.validate(input,result);
     if(!report.valid)throw Error('Internal validation failed: '+JSON.stringify(report.errors.slice(0,3)));
-    return {output:result,phase1Output:output(initial),metrics:{profile,insertion,cellTrials,strategy:'C1 + bounded boundary repair',options,areaSet:A,areaUpperBound:upper,
+    return {output:result,phase1Output:output(initial),metrics:{profile,insertion,cellTrials,...(rotation?{rotation:rotation.stats}:{}),strategy:'C1 + bounded boundary repair',options,areaSet:A,areaUpperBound:upper,
       phase1:{sets:cells.length,trials,rectangle:[X,Y],S:s0,timeMs:phase1Ms,cell:pattern?{width:pattern.cw,height:pattern.ch,stepX:pattern.px,stepY:pattern.py,cols:pattern.cols,rows:pattern.rows}:null},
       phase2:{iterations,gain:report.n-cells.length,stopReason:reason},
       final:{sets:report.n,waste:report.waste,utilization:report.utilization,valid:true,timeMs:performance.now()-start}}};
@@ -447,7 +518,7 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
 // A bounded sequential portfolio. Each attempt uses the same geometry engine
 // and candidate cap. Keep the best independently validated full layout.
 function solve(raw,userOptions={},publish,elapsed=0){
-  if(!['nfp-portfolio','nfp-portfolio-beam'].includes(userOptions.mode))return solveCore(raw,userOptions,publish,elapsed);
+  if(!['nfp-portfolio','nfp-portfolio-beam','nfp-portfolio-rotation'].includes(userOptions.mode))return solveCore(raw,userOptions,publish,elapsed);
   const start=performance.now()-elapsed;
   const {input,options,empty}=prepare(raw,userOptions);
   // Core attempts reserve their own finalization; leave an outer reserve too.
@@ -455,12 +526,13 @@ function solve(raw,userOptions={},publish,elapsed=0){
   const variants=[
     {name:'greedy',mode:'baseline',fraction:.35},
     {name:'nfp',mode:'nfp',fraction:.45},
-    ...(options.mode==='nfp-portfolio-beam'?
+    ...(['nfp-portfolio-beam','nfp-portfolio-rotation'].includes(options.mode)?
       [...new Set([2,4,options.beamWidth].filter(k=>k<=options.beamWidth))]
         .sort((a,b)=>a-b).map(k=>({name:'nfp-beam-'+k,mode:'nfp-beam',beamWidth:k,fraction:.60})):[]),
     {name:'nfp-repeat-score',mode:'nfp',score:'repeat',fraction:.35},
     {name:'nfp-span-order',mode:'nfp',order:'span',fraction:.35},
     {name:'nfp-greedy-heavy',mode:'nfp',nfpFraction:options.nfpFraction/2,fraction:1},
+    ...(options.mode==='nfp-portfolio-rotation'?[{name:'nfp-beam-rotation',mode:'nfp-beam-rotation',beamWidth:Math.min(2,options.beamWidth),fraction:1}]:[]),
   ];
   let best=empty,winner='empty';
   const attempts=[];
@@ -477,8 +549,10 @@ function solve(raw,userOptions={},publish,elapsed=0){
     }
   }
   for(const v of variants){
-    const remaining=end-performance.now();
-    if(remaining<1||best.metrics.final.sets>=empty.metrics.areaUpperBound)break;
+    const reserve=options.mode==='nfp-portfolio-rotation'&&v.name!=='nfp-beam-rotation'?options.timeMs*.20:0;
+    const remaining=end-performance.now()-reserve;
+    if(best.metrics.final.sets>=empty.metrics.areaUpperBound)break;
+    if(remaining<1){if(options.mode==='nfp-portfolio-rotation')continue;break;}
     const budget=Math.min(remaining,options.timeMs*v.fraction);
     const t=performance.now();
     const attempt=solveCore(input,{...options,mode:v.mode,timeMs:budget,
@@ -486,7 +560,7 @@ function solve(raw,userOptions={},publish,elapsed=0){
       result=>consider(result,v.name),0,v);
     attempts.push({name:v.name,budgetMs:budget,timeMs:performance.now()-t,
       sets:attempt.metrics.final.sets,phase1:attempt.metrics.phase1.sets,
-      cellTrials:attempt.metrics.cellTrials});
+      cellTrials:attempt.metrics.cellTrials,...(attempt.metrics.rotation?{rotation:attempt.metrics.rotation}:{})});
     consider(attempt,v.name,true);
   }
   return decorate(best);
