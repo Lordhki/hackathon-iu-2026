@@ -33,6 +33,40 @@
     "id": "07-IU-test01",
     "title": "07 · IU Test 01",
     "description": "4 loại · 5 mảnh/bộ · IU Test 01.",
-    "file": "07-IU-test01.json"
+    "file": "07-IU-test01.json",
+    "source": "iu-checker",
+    "checkerFile": "set_0000.json"
+  },
+  {
+    "id": "08-IU-test02",
+    "title": "08 · IU Test 02",
+    "description": "20 loại · 32 mảnh/bộ · Rập may nhiều đa giác phức tạp.",
+    "file": "08-IU-test02.json",
+    "source": "iu-checker",
+    "checkerFile": "set_0001.json"
+  },
+  {
+    "id": "09-IU-test03",
+    "title": "09 · IU Test 03",
+    "description": "4 loại · 6 mảnh/bộ · Thanh dài, hình lồi và mảnh chữ V.",
+    "file": "09-IU-test03.json",
+    "source": "iu-checker",
+    "checkerFile": "set_0002.json"
+  },
+  {
+    "id": "10-IU-test04",
+    "title": "10 · IU Test 04",
+    "description": "13 loại · 19 mảnh/bộ · Nhiều rập cong và lõm.",
+    "file": "10-IU-test04.json",
+    "source": "iu-checker",
+    "checkerFile": "set_0003.json"
+  },
+  {
+    "id": "11-IU-test05",
+    "title": "11 · IU Test 05",
+    "description": "14 loại · 21 mảnh/bộ · Nhiều thanh dài và rập cạnh thẳng.",
+    "file": "11-IU-test05.json",
+    "source": "iu-checker",
+    "checkerFile": "set_0004.json"
   }
 ]
