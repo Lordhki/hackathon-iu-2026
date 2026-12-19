@@ -220,6 +220,149 @@ function beamCell(types,cellSize,width,W,deadline,options){
   }
   return {items:states[0].items,stats,failure:null};
 }
+// Pair templates are two real pieces, not a filled bounding rectangle. A is
+// anchored at zero during NFP construction; negative offsets of B are allowed.
+// Normalize both together, then independently check the actual clearance.
+function pairTemplates(types,L,W,deadline,options){
+  const stats={orientationPairs:0,generated:0,checked:0,valid:0,templates:0,truncated:false};
+  const unique=[...new Map(types.map(t=>[t.id,t])).values()];
+  const counts=new Map();
+  for(const t of types)counts.set(t.id,(counts.get(t.id)||0)+1);
+  const pairs=[];
+  for(let i=0;i<unique.length;i++)for(let j=i;j<unique.length;j++){
+    const a=unique[i],b=unique[j];
+    if(i===j&&counts.get(a.id)<2)continue;
+    pairs.push([a,b]);
+  }
+  pairs.sort((a,b)=>b[0].area+b[1].area-a[0].area-a[1].area);
+  const templates=[],seen=new Set();
+  const setArea=types.reduce((s,t)=>s+t.area,0);
+  outer:for(const [a,b] of pairs.slice(0,12)){
+    for(const A of a.orientations)for(const B of b.orientations){
+      if(performance.now()>=deadline||stats.orientationPairs>=256){stats.truncated=true;break outer;}
+      if(a===b&&(A.angle??0)>(B.angle??0))continue;
+      stats.orientationPairs++;
+      const n=options.cache(A,B),candidates=new Map(),aw=A.box[2],ah=A.box[3],bw=B.box[2],bh=B.box[3];
+      function add(x,y){
+        stats.generated++;
+        const w=Math.max(aw,x+bw)-Math.min(0,x),h=Math.max(ah,y+bh)-Math.min(0,y);
+        if(w>L+TOL||h>W+TOL)return;
+        const area=w*h,base=aw*ah+bw*bh;
+        // Only seek interlocking pairs: combined envelope must beat the
+        // sum of the individual bounding-box areas.
+        if(area>=base-TOL)return;
+        const gain=(base-area)/base,coverage=(a.area+b.area)/setArea;
+        const score=gain*(.5+.5*coverage);
+        candidates.set(x.toFixed(7)+','+y.toFixed(7),{x,y,w,h,score});
+      }
+      if(n?.rings)for(const ring of n.rings){
+        for(let i=0;i<ring.length;i++){
+          if(!(i%128)&&performance.now()>=deadline){stats.truncated=true;break outer;}
+          const [x,y]=ring[i],[u,v]=ring[(i+1)%ring.length];
+          add(x,y);
+          // Envelope minima can lie at edge crossings with aligned AABBs.
+          for(const k of [0,aw-bw])if((k-x)*(k-u)<0)add(k,y+(v-y)*(k-x)/(u-x));
+          for(const k of [0,ah-bh])if((k-y)*(k-v)<0)add(x+(u-x)*(k-y)/(v-y),k);
+        }
+      }else if(n?.radius){
+        for(let i=0;i<64;i++){
+          const t=i*Math.PI/32;
+          add(n.center[0]+n.radius*Math.cos(t),n.center[1]+n.radius*Math.sin(t));
+        }
+      }
+      let accepted=0;
+      for(const c of [...candidates.values()].sort((a,b)=>b.score-a.score).slice(0,48)){
+        if(performance.now()>=deadline){stats.truncated=true;break outer;}
+        stats.checked++;options.profile.collisionChecks++;
+        const x=-Math.min(0,c.x),y=-Math.min(0,c.y),first=moved(A,x,y,1),second=moved(B,x+c.x,y+c.y,1);
+        if(G.distance(first,second)<CLEARANCE-TOL)continue;
+        stats.valid++;
+        const key=JSON.stringify([first,second].map(p=>[p.piece_id,p.angle??0,...p.box.slice(0,2).map(v=>v.toFixed(7))]));
+        if(seen.has(key))continue;
+        seen.add(key);templates.push({...c,items:[first,second],ids:[a.id,b.id]});
+        if(++accepted>=2)break;
+      }
+    }
+  }
+  templates.sort((a,b)=>b.score-a.score);
+  stats.templates=templates.length;
+  return {templates,stats};
+}
+// Insert a second rigid pair into an existing partial cell. Each member
+// contributes feasible anchor candidates; both members must fit at the same
+// translation. This retains internal concavities and avoids fake polygons.
+function appendPairGroups(types,templates,index,L,W,deadline,options){
+  const remaining=types.slice();
+  let groups=0;
+  while(remaining.length&&performance.now()<deadline){
+    const first=remaining[0],counts=new Map();
+    for(const t of remaining)counts.set(t.id,(counts.get(t.id)||0)+1);
+    const seen=new Set();let best=null,bestScore=Infinity,attempts=0;
+    for(const t of templates){
+      if(performance.now()>=deadline||attempts>=4)break;
+      if(!t.ids.includes(first.id)||t.w>L+TOL||t.h>W+TOL)continue;
+      if(!counts.get(t.ids[0])||!counts.get(t.ids[1])||
+        t.ids[0]===t.ids[1]&&counts.get(t.ids[0])<2)continue;
+      const key=JSON.stringify([t.ids,t.items.map(p=>p.angle??0)]);
+      if(seen.has(key))continue;
+      seen.add(key);attempts++;
+      for(const member of t.items){
+        if(performance.now()>=deadline)break;
+        const oriented=moved(member,-member.box[0],-member.box[1]);
+        const choices=placeOne({orientations:[oriented]},index,L,W,[0,0],deadline,true,options,4);
+        for(const choice of choices){
+          const dx=choice.piece.box[0]-member.box[0],dy=choice.piece.box[1]-member.box[1];
+          if(dx< -TOL||dy< -TOL||dx+t.w>L+TOL||dy+t.h>W+TOL)continue;
+          const items=t.items.map(p=>moved(p,Math.max(0,dx),Math.max(0,dy),1));
+          if(!items.every(p=>index.fits(p,options.profile)))continue;
+          const [,,X,Y]=bboxAll(index.items.concat(items)),score=X*Y+1e-6*(X+Y);
+          if(score<bestScore){best={items,ids:t.ids};bestScore=score;}
+        }
+      }
+    }
+    if(best){
+      groups++;
+      for(const p of best.items)index.add(p);
+      for(const id of best.ids)remaining.splice(remaining.findIndex(t=>t.id===id),1);
+    }else{
+      const p=placeOne(first,index,L,W,[0,0],deadline,true,options);
+      if(!p)return {complete:false,groups};
+      p.set_id=1;index.add(p);remaining.shift();
+    }
+  }
+  return {complete:remaining.length===0,groups};
+}
+function pairCell(types,templates,cellSize,width,W,deadline,options){
+  // Diversify across type-pairs and orientations. A seed consumes exactly
+  // two required instances; the old Greedy+NFP fills the rest of that set.
+  const eligible=templates.filter(t=>t.w<=width+TOL&&t.h<=W+TOL);
+  const seeds=[],keys=new Set();
+  for(const t of eligible){
+    const key=JSON.stringify([t.ids,t.items.map(s=>s.angle??0)]);
+    if(keys.has(key))continue;
+    keys.add(key);seeds.push(t);
+    if(seeds.length===4)break;
+  }
+  let best=null,bestN=-1,bestArea=Infinity,attempted=0,completed=0,winner=null,groups=0;
+  for(const seed of seeds){
+    if(performance.now()>=deadline)break;
+    attempted++;
+    const remaining=types.slice();
+    for(const id of seed.ids)remaining.splice(remaining.findIndex(t=>t.id===id),1);
+    const index=new SpatialIndex(cellSize,seed.items);
+    const t=performance.now(),end=t+(deadline-t)/(seeds.length-attempted+1);
+    // Some layouts regress under NFP scoring. Evaluate both contact
+    // generators when completing the rigid seed, without changing Phase 2.
+    const fill=attempted===2||attempted===3?Object.assign(Object.create(options),{mode:'baseline'}):options;
+    const grouped=attempted%2===1?appendPairGroups(remaining,eligible,index,width,W,end,fill):null;
+    if(grouped?!grouped.complete:!appendSet(remaining,index,1,width,W,[0,0],end,true,fill))continue;
+    completed++;
+    const [,,w,h]=bboxAll(index.items),n=Math.floor((options.sheetL+CLEARANCE)/(w+CLEARANCE))*
+      Math.floor((options.sheetW+CLEARANCE)/(h+CLEARANCE));
+    if(n>bestN||n===bestN&&w*h<bestArea){best=index.items;bestN=n;bestArea=w*h;winner=seed.ids;groups=1+(grouped?.groups||0);}
+  }
+  return {items:best,stats:{eligible:eligible.length,attempted,completed,winner,groups},failure:best?null:{reason:'no_pair_cell'}};
+}
 function clipPolygon(v,axis,limit,less) {
   if(!v.length)return [];
   const res=[],inside=p=>less?p[axis]<=limit:p[axis]>=limit;
@@ -272,8 +415,8 @@ function prepare(input, userOptions={}) {
   input=G.normalizeInput(input);
   const report=G.validate(input,{placements:[]});
   if(!report.valid)throw Error(report.errors.map(e=>e.message).join('; '));
-  const options={mode:'baseline',globalFraction:0.2,nfpFraction:0.5,beamWidth:userOptions.mode==='nfp-portfolio-beam'?8:4,timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:0.5,candidates:256,maxPieces:20000,roiPatience:0,minRoi:0,...userOptions};
-  if(!['baseline','baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam'].includes(options.mode)||
+  const options={mode:'baseline',globalFraction:0.2,nfpFraction:0.5,beamWidth:['nfp-portfolio-beam','nfp-portfolio-pair'].includes(userOptions.mode)?8:4,timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:0.5,candidates:256,maxPieces:20000,roiPatience:0,minRoi:0,...userOptions};
+  if(!['baseline','baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam','nfp-pair','nfp-portfolio-pair'].includes(options.mode)||
     ![options.globalFraction,options.nfpFraction].every(f=>Number.isFinite(f)&&f>0&&f<1)||
     !Number.isInteger(options.beamWidth)||options.beamWidth<1||options.beamWidth>8||
     !Number.isFinite(options.timeMs)||options.timeMs<1||options.timeMs>120000 ||
@@ -324,12 +467,18 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
   let trials=0;const cellTrials=[];
   const beamEnabled=options.mode==='nfp-beam';
   const uniqueWidths=[...new Set(widths)];
+  const pairEnabled=options.mode==='nfp-pair';
+  const pairs=pairEnabled?pairTemplates(cellTypes,L,W,Math.min(phase1Deadline,start+searchMs*.16),options):null;
   for(const width of uniqueWidths) {
     if(performance.now()>=phase1Deadline)break;
     const index=new SpatialIndex(cellSize);
     trials++;
-    let failure=null,cellItems,beamStats;
-    if(beamEnabled){
+    let failure=null,cellItems,beamStats,pairStats;
+    if(pairEnabled){
+      const t=performance.now(),trialEnd=t+(phase1Deadline-t)/(uniqueWidths.length-trials+1);
+      const r=pairCell(cellTypes,pairs.templates,cellSize,width,W,trialEnd,options);
+      cellItems=r.items;failure=r.failure;pairStats=r.stats;
+    }else if(beamEnabled){
       // Share the remaining phase-1 time across widths; do not let a single
       // difficult beam consume all opportunities to construct a pattern.
       const t=performance.now(),trialEnd=t+(phase1Deadline-t)/(uniqueWidths.length-trials+1);
@@ -339,13 +488,13 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
       cellItems=index.items;
     }
     if(!cellItems){
-      cellTrials.push({width,complete:false,failure,...(beamStats?{beam:beamStats}:{})});continue;
+      cellTrials.push({width,complete:false,failure,...(beamStats?{beam:beamStats}:{}),...(pairStats?{pair:pairStats}:{})});continue;
     }
     const [,,cw,ch]=bboxAll(cellItems);
     const px=cw+CLEARANCE,py=ch+CLEARANCE;
     const cols=Math.floor((L+CLEARANCE)/px),rows=Math.floor((W+CLEARANCE)/py);
     const n=Math.min(cap,cols*rows);
-    cellTrials.push({width,complete:true,sets:n,cell:[cw,ch],...(beamStats?{beam:beamStats}:{})});
+    cellTrials.push({width,complete:true,sets:n,cell:[cw,ch],...(beamStats?{beam:beamStats}:{}),...(pairStats?{pair:pairStats}:{})});
     if(!pattern||n>pattern.n||n===pattern.n&&cw*ch<pattern.cw*pattern.ch)
       pattern={items:cellItems,cw,ch,px,py,cols,rows,n};
     if(n===cap)break;
@@ -366,7 +515,7 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
   function snapshot(items,reason){
     const result=output(items),report=G.validate(input,result);
     if(!report.valid)throw Error('Internal validation failed: '+JSON.stringify(report.errors.slice(0,3)));
-    return {output:result,phase1Output:output(initial),metrics:{profile,insertion,cellTrials,strategy:'C1 + bounded boundary repair',options,areaSet:A,areaUpperBound:upper,
+    return {output:result,phase1Output:output(initial),metrics:{profile,insertion,cellTrials,...(pairs?{pairPacking:pairs.stats}:{}),strategy:'C1 + bounded boundary repair',options,areaSet:A,areaUpperBound:upper,
       phase1:{sets:cells.length,trials,rectangle:[X,Y],S:s0,timeMs:phase1Ms,cell:pattern?{width:pattern.cw,height:pattern.ch,stepX:pattern.px,stepY:pattern.py,cols:pattern.cols,rows:pattern.rows}:null},
       phase2:{iterations,gain:report.n-cells.length,stopReason:reason},
       final:{sets:report.n,waste:report.waste,utilization:report.utilization,valid:true,timeMs:performance.now()-start}}};
@@ -447,7 +596,7 @@ function solveCore(raw,userOptions={},publish,elapsed=0,experiment={}){
 // A bounded sequential portfolio. Each attempt uses the same geometry engine
 // and candidate cap. Keep the best independently validated full layout.
 function solve(raw,userOptions={},publish,elapsed=0){
-  if(!['nfp-portfolio','nfp-portfolio-beam'].includes(userOptions.mode))return solveCore(raw,userOptions,publish,elapsed);
+  if(!['nfp-portfolio','nfp-portfolio-beam','nfp-portfolio-pair'].includes(userOptions.mode))return solveCore(raw,userOptions,publish,elapsed);
   const start=performance.now()-elapsed;
   const {input,options,empty}=prepare(raw,userOptions);
   // Core attempts reserve their own finalization; leave an outer reserve too.
@@ -455,12 +604,13 @@ function solve(raw,userOptions={},publish,elapsed=0){
   const variants=[
     {name:'greedy',mode:'baseline',fraction:.35},
     {name:'nfp',mode:'nfp',fraction:.45},
-    ...(options.mode==='nfp-portfolio-beam'?
+    ...(['nfp-portfolio-beam','nfp-portfolio-pair'].includes(options.mode)?
       [...new Set([2,4,options.beamWidth].filter(k=>k<=options.beamWidth))]
         .sort((a,b)=>a-b).map(k=>({name:'nfp-beam-'+k,mode:'nfp-beam',beamWidth:k,fraction:.60})):[]),
     {name:'nfp-repeat-score',mode:'nfp',score:'repeat',fraction:.35},
     {name:'nfp-span-order',mode:'nfp',order:'span',fraction:.35},
     {name:'nfp-greedy-heavy',mode:'nfp',nfpFraction:options.nfpFraction/2,fraction:1},
+    ...(options.mode==='nfp-portfolio-pair'?[{name:'nfp-pair',mode:'nfp-pair',fraction:1}]:[]),
   ];
   let best=empty,winner='empty';
   const attempts=[];
@@ -477,8 +627,10 @@ function solve(raw,userOptions={},publish,elapsed=0){
     }
   }
   for(const v of variants){
-    const remaining=end-performance.now();
-    if(remaining<1||best.metrics.final.sets>=empty.metrics.areaUpperBound)break;
+    const reserve=options.mode==='nfp-portfolio-pair'&&v.name!=='nfp-pair'?options.timeMs*.15:0;
+    const remaining=end-performance.now()-reserve;
+    if(best.metrics.final.sets>=empty.metrics.areaUpperBound)break;
+    if(remaining<1){if(options.mode==='nfp-portfolio-pair')continue;break;}
     const budget=Math.min(remaining,options.timeMs*v.fraction);
     const t=performance.now();
     const attempt=solveCore(input,{...options,mode:v.mode,timeMs:budget,
@@ -486,7 +638,7 @@ function solve(raw,userOptions={},publish,elapsed=0){
       result=>consider(result,v.name),0,v);
     attempts.push({name:v.name,budgetMs:budget,timeMs:performance.now()-t,
       sets:attempt.metrics.final.sets,phase1:attempt.metrics.phase1.sets,
-      cellTrials:attempt.metrics.cellTrials});
+      cellTrials:attempt.metrics.cellTrials,pairPacking:attempt.metrics.pairPacking});
     consider(attempt,v.name,true);
   }
   return decorate(best);
