@@ -10,7 +10,7 @@ trong `experiments/periodic-boundary/`. Bản HTML độc lập v0.1 trước đ
 có solver mới. Dữ liệu được xử lý trong trình duyệt, không được gửi đi.
 
 1. Chọn một trong [7 dataset](datasets/README.md) hoặc **Nhập input JSON** (chỉ input là đủ). Mẫu mới bắt đầu với bố cục rỗng.
-2. Chọn chế độ `baseline` (mặc định), `baseline-global`, `nfp` `nfp-global` hoặc `nfp-portfolio` (thử nghiệm). Có thêm `nfp-beam` (pha 1, mặc định K=4) và `nfp-portfolio-beam` (portfolio thêm các lượt beam K=2,4,8 mặc định). Mode portfolio giữ nghiệm tốt nhất qua nhiều chiến lược trong cùng ngân sách; mặc định vẫn là baseline. Hai chế độ có hậu tố `-global` thử chèn thêm bộ vào mọi khoảng trống sau sửa biên, giữ nguyên các mảnh đã xếp. Xem [kết quả so sánh](../experiments/periodic-boundary/NFP.md). Đặt ngân sách tìm kiếm, bước xoay, số lớp mở rộng và tỷ lệ mở khóa (mặc định
+2. Chọn chế độ `baseline` (mặc định), `baseline-global`, `nfp` `nfp-global` hoặc `nfp-portfolio` (thử nghiệm). Có thêm `nfp-beam` (pha 1, mặc định K=4) và `nfp-portfolio-beam` (portfolio thêm các lượt beam K=2,4,8 mặc định). Có thêm `nfp-pair` và `nfp-portfolio-pair` (thử nghiệm Pair Packing, xem [PAIR.md](../experiments/periodic-boundary/PAIR.md)). Mode portfolio giữ nghiệm tốt nhất qua nhiều chiến lược trong cùng ngân sách; mặc định vẫn là baseline. Hai chế độ có hậu tố `-global` thử chèn thêm bộ vào mọi khoảng trống sau sửa biên, giữ nguyên các mảnh đã xếp. Xem [kết quả so sánh](../experiments/periodic-boundary/NFP.md). Đặt ngân sách tìm kiếm, bước xoay, số lớp mở rộng và tỷ lệ mở khóa (mặc định
    5 giây, 90°, 2 lớp, 50%).
 3. Bấm **Chạy solver**. Web Worker chạy chính solver của CLI ở background.
    **Dừng** hủy lần chạy và giữ bố cục trước đó.
