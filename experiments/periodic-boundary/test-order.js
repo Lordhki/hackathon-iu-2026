@@ -18,6 +18,14 @@ const input={L:150,W:100,pieces:[
   assert.throws(()=>solve(input,{pieceOrder:'unknown'}));
   const r=solve(input,{mode:'baseline',pieceOrder:'span'});
   assert.equal(r.metrics.placementOrder.cell[0],'b');
+  const inter=solve(input,{mode:'baseline',pieceOrder:'interleave'});
+  assert.deepEqual(inter.metrics.placementOrder.cell,['c','a','b','a']);
+  // Regression from a real checker sample: ordering alone can recover a
+  // complete set, without changing collision logic or the candidate cap.
+  const garment=require('../../nesting-lab/datasets/11-IU-test05.json');
+  const recovered=solve(garment,{mode:'baseline',pieceOrder:'interleave',timeMs:5000});
+  assert(G.validate(garment,recovered.output).valid);
+  assert(recovered.metrics.final.sets>=1);
   const impossible={L:26,W:20,pieces:[{id:'x',quantity:2,radius:9}]};
   const f=solve(impossible,{mode:'baseline'});
   assert.equal(f.metrics.final.sets,0);
