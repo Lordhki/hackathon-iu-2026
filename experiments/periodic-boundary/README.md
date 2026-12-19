@@ -140,3 +140,7 @@ cho phép existing candidate search đặt thêm mảnh trên toàn tấm
 single-fixture, không phải benchmark thống kê.
 
 Đã tích hợp phép chèn sau sửa biên trong hai chế độ có hậu tố `-global`.
+
+### Pair Packing (thử nghiệm)
+
+Hai mode mới `nfp-pair` và `nfp-portfolio-pair` thử ghép các mảnh trong cùng bộ thành cặp cứng trước khi xây cell tuần hoàn. Xem [PAIR.md](PAIR.md) để biết giới hạn, benchmark và lệnh chạy. Không đổi chế độ mặc định.
