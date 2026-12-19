@@ -105,3 +105,55 @@ Median CLI runtime (ms):
 | set_0004 | 265 | 4732 | 4792 |
 
 [Raw 45 runs](evidence/iu-order-comparison-5s.jsonl).
+
+## So sánh 120 giây
+
+Một repetition/mode, cùng cấu hình hình học và inputs với bảng 5s.
+Chạy tuần tự; main/PR4 là phiên bản pin ở đầu tài liệu, sau đó nhánh
+order. Cả 15 lượt valid và số bộ giống hệt bảng 5s. CLI elapsed (giây):
+
+| Checker | Main | PR4 | Order |
+|---|---:|---:|---:|
+| set_0000 | 0.515 | 15.966 | 18.223 |
+| set_0001 | 0.767 | 111.593 | 112.541 |
+| set_0002 | 0.164 | 2.020 | 2.572 |
+| set_0003 | 1.770 | 111.005 | 112.207 |
+| set_0004 | 0.265 | 6.135 | 6.943 |
+
+[Raw 5 order runs](evidence/iu-order-experiment-120s.jsonl).
+Kết luận: order portfolio tốt hơn PR4 trên 2/5 mẫu, ngang bằng 3/5,
+không giảm số bộ trên 5 mẫu công khai. Không có cơ sở suy rộng sang
+dataset ẩn; runtime thực tế tăng nhẹ ở một số mẫu và rất lớn so với
+Main. Giữ default baseline. Các so sánh chạy trên cùng môi trường,
+không phải runtime máy của checker.
+
+## Nghiệm đối chứng Test 2 (ngoài benchmark solver)
+
+Set_0001 có 32 mảnh, tổng diện tích AABB 3,921,175 mm² (43.6% tấm vải).
+Một first-fit decreasing-height shelf đơn giản đặt được đủ 32 mảnh
+trong 3 hàng, chiều cao 1005.00002 mm, WA 6,165,265 mm², valid.
+Chỉ xoay 0°/90°, không tận dụng concavity, không thay thứ tự đỉnh.
+Vì vậy zero sets không phải chứng minh một bộ không khả thi.
+Đây là script chẩn đoán polygon-only, không tích hợp vào solver,
+không tính 1 bộ này vào bảng benchmark 5s/120s.
+
+```bash
+python3 experiments/periodic-boundary/shelf-witness.py nesting-lab/datasets/08-IU-test02.json witness.json
+node nesting-lab/check.js nesting-lab/datasets/08-IU-test02.json witness.json
+```
+
+[Witness placement JSON](evidence/08-IU-test02-shelf-witness.output.json).
+Cân nhắc bước tiếp theo: feasibility-first AABB shelf/MaxRects fallback
+để đảm bảo có incumbent khi có thể, rồi diversified candidate ranking
+trong Greedy/NFP/Beam. Không coi AABB packing là mục tiêu tối ưu cuối.
+
+## Kiểm thử và placement
+
+10 test suites chạy thành công, gồm 13 solver tests (baseline Test 1
+đúng từng placement), 10,559 geometry NFP comparisons, tests portfolio,
+beam, piece ordering, deadline supervision, 26 geometry/Lab tests,
+fixture sync, offline Worker và UI simulation.
+Hai placement mới được tái chạy 5s, validate và khớp SHA-256 với
+benchmark: [Test 1 (20 sets)](evidence/07-IU-test01-piece-order.output.json),
+[Test 5 (1 set)](evidence/11-IU-test05-piece-order.output.json).
+Chưa kiểm tra lại trên IU checker thật; không chạy live browser UI.
