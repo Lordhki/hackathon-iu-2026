@@ -29,7 +29,7 @@ parentPort.on('message',data=>self.onmessage({data}));`;
 (async()=>{
   const input=require('./test-fixtures').find(f=>f.id==='02-concave').input;
   const options={timeMs:5000,angleStep:90,maxLayers:2,maxReleaseFraction:.5};
-  for(const mode of ['baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam']){
+  for(const mode of ['baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam','nfp-portfolio-order']){
     const o={...options,mode},a=await run(input,o);
     assert(a.ok,a.error);assert.deepEqual(a.result.output,nodeSolver.solve(input,o).output);
     assert(G.validate(input,a.result.output).valid);
