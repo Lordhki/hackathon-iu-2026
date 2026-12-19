@@ -77,7 +77,7 @@ for(const f of ['geometry.js','fixtures.js','app.js'])vm.runInContext(fs.readFil
   console.log('PASS fixed phase-1 dotted boundary in both snapshots and after zoom');
   console.log('PASS import JSON, run, phase switching, iteration log');
   assert.equal(job.data.options.mode,'baseline');
-  for(const mode of ['baseline','baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam'])assert(html.includes('value="'+mode+'"'));
+  for(const mode of ['baseline','baseline-global','nfp','nfp-global','nfp-portfolio','nfp-beam','nfp-portfolio-beam','nfp-portfolio-order'])assert(html.includes('value="'+mode+'"'));
   $('solverMode').value='nfp-global';
   $('runSolver').click();
   const cancelled=jobs.at(-1);
